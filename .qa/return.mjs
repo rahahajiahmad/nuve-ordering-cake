@@ -1,0 +1,37 @@
+import {chromium} from 'playwright-core';
+import {initial,change,encode} from '../product.js';
+import assert from 'node:assert/strict';
+import {mkdir} from 'node:fs/promises';
+await mkdir('review',{recursive:true});
+const b=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']});
+try{for(const width of [390,1366]){
+ const p=await b.newPage({viewport:{width,height:844},reducedMotion:'reduce'});
+ const errors=[];p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(12000);
+ const d=initial();change(d,{tiers:3,weight:3,flavors:[0,1,2].map(i=>({base:i,cream:i,mix:[0,1,5,6]})),items:[14,0,1,2,3,5].map(id=>({id})),rebalance:true,autoDensity:true,density:2});
+ assert.ok(d.items.length>6);
+ const click=k=>p.locator('[data-control="'+k+'"]').click();
+ const data=()=>new URL(p.url()).searchParams.get('design');
+ await p.goto('http://127.0.0.1:4180/?demo=studio&design='+encodeURIComponent(encode(d)));
+ const canvas=p.locator('canvas.stage');
+ const rect=await canvas.boundingBox();
+ await p.mouse.move(rect.x+rect.width*.55,rect.y+rect.height*.85);
+ await p.mouse.down();await p.mouse.move(rect.x+rect.width*.55,rect.y+2,{steps:4});await p.mouse.up();
+ await p.mouse.wheel(0,2000);await p.waitForTimeout(300);
+ const lower=await canvas.screenshot({path:'review/lowest-'+width+'.png'});
+ await p.mouse.wheel(0,2000);await p.waitForTimeout(250);
+ assert.ok(lower.equals(await canvas.screenshot()),'camera must stop at the lower bound');
+ await click('step-3');await click('step-0');const orig=data();
+ await click('tier0');const one=data();assert.equal(JSON.parse(one.slice(3))[1],1);
+ await click('undo');assert.equal(data(),orig);await click('redo');assert.equal(data(),one);
+ await click('undo');await click('step-4');await click('box1');
+ assert.match(await p.locator('[data-control=box1]').innerText(),/۱۱۵,۰۰۰/);
+ await p.screenshot({path:'review/boxes-'+width+'.png'});
+ await click('lid');await p.waitForTimeout(400);await p.screenshot({path:'review/open-'+width+'.png'});
+ await click('lid');await click('next');await click('back');await click('next');await click('next');
+ await p.locator('[data-control=gift]').waitFor();
+ await p.screenshot({path:'review/return-'+width+'.png'});
+ await click('gift');await p.screenshot({path:'review/return-'+width+'-card.png'});
+ assert.ok(await p.locator('.gift-back').evaluate(el=>el.scrollHeight<=el.clientHeight+1));
+ await click('edit-again');assert.equal(JSON.parse(data().slice(3))[1],3);
+ assert.deepEqual(errors,[]);console.log(width,'ok');await p.close();
+}}finally{await b.close()}

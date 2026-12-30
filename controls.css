@@ -1,0 +1,98 @@
+@font-face {
+  font-family: Vazirmatn;
+  src: url('/fonts/vazirmatn/vazirmatn-arabic-wght-normal.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+  unicode-range: U+0600-06FF,U+0750-077F,U+0870-089F,U+08A0-08FF,U+200C-200F,U+FB50-FDFF,U+FE70-FEFF;
+}
+#boot {
+  color: #76291e !important;
+  font-family: Vazirmatn, sans-serif !important;
+}
+body, button, input, select, output, textarea {
+  font-family: Vazirmatn, sans-serif;
+}
+.tool-icon {
+  display:block;
+  flex:none;
+  fill:none;
+  stroke:currentColor;
+  stroke-width:2;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+  pointer-events:none;
+}
+.quantity {
+  display: flex;
+  direction: ltr;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin: 8px auto 0;
+}
+.quantity button {
+  display:grid;
+  place-items:center;
+  padding:0;
+  border: 1px solid #c99a85;
+  background: #fffcf6;
+  color: #b83222;
+  font-size: 23px;
+  line-height: 1;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  cursor: pointer;
+}
+.quantity button:last-child {
+  background: #b83222;
+  color: white;
+  border-color: transparent;
+}
+.quantity button:disabled {
+  opacity: 0.34;
+  cursor: default;
+}
+.quantity output {
+  min-width: 2em;
+  text-align: center;
+  font-weight: 700;
+  color: #b83222;
+}
+.preview-tools {
+  position: fixed;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  right: 50%;
+  transform: translateX(50%);
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  background: #fff9ed;
+  padding: 8px 16px;
+  border-radius: 36px;
+  box-shadow: 0 4px 20px #431f1333;
+  color: #b83222;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.preview-tools .quantity {
+  margin: 0;
+}
+.gallery-link {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  background: #fffaef;
+  color: #b83222;
+  text-decoration: none;
+  border-radius: 30px;
+  padding: 7px 17px;
+  font-size: 14px;
+}
+@media (max-height: 560px) {
+  .preview-tools {
+    right: 10px;
+    transform: none;
+    bottom: 5px;
+  }
+}

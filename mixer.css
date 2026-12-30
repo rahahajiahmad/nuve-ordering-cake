@@ -1,0 +1,11 @@
+.studio-panel.mixing>:not(.mixer){display:none!important}
+.studio .mixer{grid-row:1/-1;display:grid;align-content:center;gap:10px;min-height:0;overflow:auto;padding:16px var(--side-padding);background:#fff9ef;direction:rtl}
+.studio .mix-row{display:flex;align-items:center;gap:12px;font-size:14px;min-height:44px}
+.studio .mix-row:first-child{justify-content:space-between;font-size:18px}
+.studio .mix-row input[type=range]{direction:ltr;flex:1;min-width:0;width:auto;appearance:none;height:44px;border:0;border-radius:12px;padding:0;margin:0 4px;background:linear-gradient(90deg,#d3456b,#ec963c,#d6d442,#6eb664,#4abab3,#638ad5,#a55cce,#d3456b) center/100% 12px no-repeat;accent-color:#32241f}
+.studio .mix-row input[type=range]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.mix-row input::-webkit-slider-thumb{appearance:none;width:24px;height:24px;border:4px solid white;background:#32241f;border-radius:50%;box-shadow:0 1px 6px #0005}
+.studio .mix-chip{display:block;width:36px;height:36px;min-width:36px;border:2px solid white;box-shadow:0 0 0 1px #32241f46;border-radius:50%}
+.studio .mixer .studio-next{flex:1}
+@media(max-height:710px){.studio .mixer{align-content:start;gap:4px}}
+
