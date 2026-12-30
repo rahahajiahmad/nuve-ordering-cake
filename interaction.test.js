@@ -1,9 +1,23 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {initial,change,encode,bill} from './product.js';
+import {initial,change,encode,bill,hasCoating} from './product.js';
 import {flavorPatch} from './choices.js';
 import {pin} from './arrange.js';
 import {decorationPatch} from './service.js';
+
+test('explicit vanilla coating persists independently of legacy colors and prices', () => {
+  const d = initial();
+  change(d, { tiers: 3, weight: 4, colors: [0, 4, 0] });
+  const price = d.info.price;
+  const read = design => initial(new URLSearchParams({ design }));
+  const legacy = JSON.parse(encode(d).slice(3)).slice(0, -1);
+  const old = read('v3.' + JSON.stringify(legacy));
+  assert.deepEqual([0, 1, 2].map(i => hasCoating(old, i)), [false, true, false]);
+  change(d, { coatingMask: 4 });
+  const saved = read(encode(d));
+  assert.deepEqual([0, 1, 2].map(i => hasCoating(saved, i)), [false, true, true]);
+  assert.equal(saved.info.price, price);
+});
 
 test('a shared ingredient fills missing tiers and only replaces on full tiers',()=>{
   const d=initial();

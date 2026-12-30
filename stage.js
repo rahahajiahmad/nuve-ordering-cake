@@ -193,7 +193,7 @@ export function createStage(renderer, scene, design, onPin, onTier) {
     draw();
     if(model)fireFrame=requestAnimationFrame(fire);
   });
-  function update(page, active=0, animate = true) {
+  function update(page, active=0, animate = true, previewCoating) {
     if(wrapping)packageAngle=0;
     if(drag?.items)drag.node.position.copy(drag.origin);
     pointers.clear();drag=null;startPoint=null;tap=null;
@@ -229,7 +229,7 @@ export function createStage(renderer, scene, design, onPin, onTier) {
     progress = 0;
     step = page;
     const f=design.flavors[active];
-    model = step===1?createFilling({...f,shape:design.shape},design.info.dimensions[active].radius,same&&!replaySpread?old:null):compose(design, step, old);
+    model = step===1?createFilling({...f,shape:design.shape},design.info.dimensions[active].radius,same&&!replaySpread?old:null):compose(design, step, old, previewCoating);
     model.userData.pattern=design.pattern+'/'+design.shuffle;
     const piping=same&&page===2?model.children.filter(t=>t.userData.pipes?.some((p,k)=>p&&oldPipes[t.userData.tier]?.[k]!==p)):[];
     replaySpread=false;
@@ -574,7 +574,7 @@ export function createStage(renderer, scene, design, onPin, onTier) {
     tick(start);
   }
   return {
-    update(page,active=0,animate=true){focusedTier=active;update(page,active,animate)},
+    update(page,active=0,animate=true,previewCoating){focusedTier=active;update(page,active,animate,previewCoating)},
     tint(kind,index){
       const edits=new Map();
       for(const tier of model.children){

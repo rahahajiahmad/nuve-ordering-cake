@@ -314,3 +314,25 @@ export function createFilling(d,radius=1,old){
   };
   return root;
 }
+
+export function createUncoatedTier({shape, radius, height, base, cream}) {
+  const tier = new T.Group();
+  const hasCream = cream >= 0;
+  const band = height * (hasCream ? .105 : .012);
+  const spongeHeight = (height - 2 * band) / 3;
+  const sponge = layer(shape, radius, base);
+  sponge.scale.y = spongeHeight / .224;
+  const filling = hasCream ? layer(shape, radius * .98, cream, true) : null;
+  if (filling) filling.scale.y = band / .107;
+  for (let i = 0; i < 3; i++) {
+    const slice = i === 0 ? sponge : sponge.clone();
+    slice.position.y = i * (spongeHeight + band);
+    tier.add(slice);
+    if (filling && i < 2) {
+      const seam = i === 0 ? filling : filling.clone();
+      seam.position.y = slice.position.y + spongeHeight - .002;
+      tier.add(seam);
+    }
+  }
+  return tier;
+}

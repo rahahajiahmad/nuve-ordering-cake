@@ -15,7 +15,7 @@ function sliders(hex){
  const A=1.977998*x-2.428592*y+.450594*z,B=.025904*x+.782772*y-.808676*z;
  return [(360+Math.atan2(B,A)*180/Math.PI)%360,Math.hypot(A,B)*500,(.210454*x+.793618*y-.004072*z)*100];
 }
-export function openMixer({panel,add,button,stage,start,tint,tier,apply}){
+export function openMixer({panel,add,button,stage,start,tint,tier,apply,onCancel}){
  const tools=document.querySelector('.header-tools');
  tools.inert=true;
  const node=add(panel,'section','mixer');
@@ -52,7 +52,7 @@ export function openMixer({panel,add,button,stage,start,tint,tier,apply}){
    if(commit){
      try{localStorage.setItem('nuve-shades',JSON.stringify([...new Set([color,...recent])].slice(0,3)))}catch{}
      apply(color);
-   }
+   } else onCancel?.();
  }
  function cancel(){close(false)}
  window.addEventListener('popstate',cancel);

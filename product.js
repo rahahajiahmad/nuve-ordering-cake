@@ -26,6 +26,9 @@ export const colors=['وانیلی','صورتی','کره‌ای','پسته‌ا�
 export const hex=['#f8ebdd','#edacb0','#f4d985','#b4c79d','#aecbdd','#68402f'];
 export const colorValue=n=>hex[n]??n;
 export const colorName=n=>colors[n]??'رنگ خودت';
+export const hasCoating = (d, i) => Boolean(
+  (d.coatingMask & (1 << i)) || d.colors[i] !== 0 || d.finishes[i] || d.pipes[i].some(Boolean)
+);
 export const fitsMix=a=>Array.isArray(a)&&a.length<=4&&a.filter(n=>n<5).length<=3&&a.filter(n=>n>=5).length<=3;
 export const finishes = ['صاف', 'بافت کاردکی','موج‌دار','شیار عمودی','نیمه‌پوشیده','روکش چکه‌ای'],
   borders = ['لبه ساده', 'صدفی','گل رز','مرواریدی','چین‌دار','ریسه خامه‌ای','بافت طنابی','شکوفه'],
@@ -144,6 +147,7 @@ function valid(d) {
     range(d.base, 1) &&
     range(d.recipe, 5) &&
     range(d.box, 1) &&
+    range(d.coatingMask, 7) &&
     typeof d.drizzle === 'boolean' &&
     [d.colors, d.finishes, d.borders, d.borderColors].every(
       (arr, i) => Array.isArray(arr) && arr.length === 3 && arr.every((n) => range(n, [5, 5, 7, 5][i]) || ((i===0||i===3)&&typeof n==='string'&&/^#[a-f0-9]{6}$/i.test(n))),
@@ -256,6 +260,7 @@ export function encode({
   borderColors,
   inscription,
   digit, flavors, pipes, shuffle, density, boost, autoDensity, fixedCounts, decorScope, pipeScopes, pipeColors,
+  coatingMask = 0,
 }) {
   return (
     'v3.' +
@@ -276,6 +281,7 @@ export function encode({
       borderColors,
       inscription,
       digit, flavors, pipes, shuffle, density, boost, autoDensity, fixedCounts, decorScope, pipeScopes, pipeColors,
+      coatingMask,
     ])
   );
 }
@@ -287,6 +293,7 @@ export function initial(query = new URLSearchParams()) {
     base: 0,
     recipe: 0,
     colors: [0, 0, 0],
+    coatingMask: 0,
     requested: 1.5,
     pattern: 1, shuffle:0, density:1, boost:-1,autoDensity:false,fixedCounts:[],decorScope:-1,pipeScopes:[-1,-1,-1,-1],
     flavors:Array.from({length:3},()=>({base:0,cream:-1,mix:[]})),
@@ -325,6 +332,7 @@ export function initial(query = new URLSearchParams()) {
           borderColors = colors,
           inscription = '',
           digit = 1, flavors, pipes, shuffle=0,density=1,boost=-1,autoDensity=false,fixedCounts=[],decorScope=-1,pipeScopes=[-1,-1,-1,-1],pipeColors=d.pipeColors,
+          coatingMask = 0,
         ] = JSON.parse(saved.slice(3));
         if(typeof autoDensity!=='boolean'||!Array.isArray(list)||list.length>3*maxima.reduce((sum,n)=>sum+n,0)||
           list.some(p=>!Array.isArray(p)||!Number.isFinite(p[1])||!Number.isFinite(p[2])||
@@ -341,6 +349,7 @@ export function initial(query = new URLSearchParams()) {
           base,
           recipe,
           colors,
+          coatingMask,
           finishes,
           borders,
           ...(flavors?{flavors}:{}), ...(pipes?{pipes}:{}),

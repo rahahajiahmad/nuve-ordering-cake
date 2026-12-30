@@ -19,6 +19,7 @@ import {
   descriptions,
   colors,
   hex,
+  hasCoating,
   finishes,
   borders,
   names,
@@ -127,6 +128,18 @@ export function openStudio(renderer, scene, query) {
   const options = add(panel, 'section', 'studio-options');
   options.setAttribute('aria-labelledby', 'studio-title');
   const footer = add(panel, 'footer', 'studio-footer');
+  const scrollHint = add(footer, 'span', 'scroll-more');
+  scrollHint.hidden = true;
+  scrollHint.setAttribute('aria-hidden', 'true');
+  toolIcon(scrollHint, 'down');
+  function updateScrollHint() {
+    const remaining = options.scrollHeight - options.scrollTop - options.clientHeight;
+    scrollHint.hidden = page < 1 || page > 3 || !options.clientHeight || remaining <= 4;
+  }
+  options.addEventListener('scroll', updateScrollHint, { passive: true });
+  const optionsSize = new ResizeObserver(updateScrollHint);
+  optionsSize.observe(options);
+  document.fonts.ready.then(updateScrollHint);
   const status = add(footer, 'p', 'studio-status');
   status.setAttribute('role', 'status');
   status.hidden = true;
@@ -515,6 +528,8 @@ export function openStudio(renderer, scene, query) {
     tierChoice();
     const f=design.flavors[active];
     const changeTaste=patch=>mutate({flavors:design.flavors.map((old,i)=>inScope(i)?{...old,...patch}:old)});
+    const scoped = design.flavors.slice(0, design.tiers).filter((_, i) => inScope(i));
+    const commonTaste = key => scoped.every(tier => tier[key] === f[key]) ? f[key] : -1;
     button(options.querySelector('h1'),'پیشنهاد قناد','recipes',()=>{
       const body=openSheet('ترکیب‌های قناد');
       add(body,'small','','کرم و مواد میانی جایگزین می‌شوند. اسفنج حفظ می‌شود.');
@@ -527,8 +542,8 @@ export function openStudio(renderer, scene, query) {
         add(b,'span','',diff?(diff>0?'افزایش ':'کاهش ')+money(Math.abs(diff)):'بدون تغییر قیمت');
       });
     },{cls:'layout-trigger'});
-    tiles(section('اسفنج','پسته‌ای · کیلویی ۸۰ هزار بیشتر'),bases.map(name=>name.replace('اسفنج ','')),f.base,'base',base=>changeTaste({base}),'studio-shapes');
-    tiles(section('کرم بین لایه‌ها','وانیلی با قیمت پایه، بقیه کیلویی ۶۰ هزار تومان بیشتر'),creams,f.cream,'cream',cream=>{if(design.flavors.every((x,i)=>!inScope(i)||x.cream===cream))stage.replay();else changeTaste({cream})},'ingredients');
+    tiles(section('اسفنج','پسته‌ای · کیلویی ۸۰ هزار بیشتر'),bases.map(name=>name.replace('اسفنج ','')),commonTaste('base'),'base',base=>changeTaste({base}),'studio-shapes');
+    tiles(section('کرم بین لایه‌ها','وانیلی با قیمت پایه، بقیه کیلویی ۶۰ هزار تومان بیشتر'),creams,commonTaste('cream'),'cream',cream=>{if(commonTaste('cream')===cream)stage.replay();else changeTaste({cream})},'ingredients');
     if(f.cream===1)add(options,'small','fees','شکلات ذوب‌شده و خامه با بافت نرم و غلیظ');
     if(f.cream>=0){
       const ingredients=section('مواد میانی',fa(f.mix.length)+' از ۴ · تا ۳ از هر گروه');
@@ -556,25 +571,36 @@ export function openStudio(renderer, scene, query) {
   function frosting(){
     const d=design;
     tierChoice();
+    const coatingTiers=d.info.dimensions.map((_,i)=>i).filter(inScope);
+    const coated = coatingTiers.every(i => hasCoating(d, i));
     function choose(k, value) {
-      mutate({ [k]:d[k].map((v,i)=>inScope(i)?value:v) });
+      const coatingMask = coatingTiers.reduce((mask, i) => mask | (1 << i), d.coatingMask);
+      return mutate({ [k]:d[k].map((v,i)=>inScope(i)?value:v), coatingMask });
     }
 
     function palette(title,key,values,tint,tier,apply){
-      const current=values.every(value=>value===values[0])?values[0]:undefined;
-      const row=add(section(title,current===undefined?'چند رنگ':colorName(current)),'div','studio-swatches');
+      const pending = tint === 'body' && !coated;
+      const current=!pending&&values.every(value=>value===values[0])?values[0]:undefined;
+      const status = pending ? (coatingTiers.some(i => hasCoating(d, i)) ? 'پوشش متفاوت' : 'بدون روکش') :
+        current === undefined ? 'چند رنگ' : colorName(current);
+      const row=add(section(title,status),'div','studio-swatches');
       colors.forEach((name,i)=>{
         const b=button(row,'',key+i,()=>apply(i),{selected:i===current});
         b.style.setProperty('--swatch',hex[i]);b.title=name;b.setAttribute('aria-label',name);add(b,'span','',name);
       });
       const custom=typeof current==='string';
-      const b=button(row,'',key+'-custom',()=>openMixer({panel,add,button,stage,start:colorValue(values[0]),tint,tier,apply}),{selected:custom});
+      const b=button(row,'',key+'-custom',()=>{
+        if(pending)stage.update(2,cameraTier(),false,tier);
+        const restorePreview=()=>{if(pending&&page===2)stage.update(2,cameraTier(),false)};
+        openMixer({panel,add,button,stage,start:colorValue(values[0]),tint,tier,
+          apply:value=>{if(apply(value)===false)restorePreview()}, onCancel:restorePreview});
+      },{selected:custom});
       b.style.setProperty('--swatch',custom?current:'conic-gradient(#ea9b9a,#f6ce7b,#8bbd8b,#80accf,#bf9ace,#ea9b9a)');
       b.setAttribute('aria-label','رنگ خودت');b.title='رنگ خودت';add(b,'span','','رنگ خودت');
     }
-    const coatingTiers=d.info.dimensions.map((_,i)=>i).filter(inScope);
     palette('رنگ خامه','swatch',coatingTiers.map(i=>d.colors[i]),'body',shared?null:active,v=>choose('colors',v));
-    tiles(section('پوشش'),finishes,d.finishes[active],'finish',i=>choose('finishes',i),'studio-finishes');
+    const finish = coated && coatingTiers.every(i => d.finishes[i] === d.finishes[active]) ? d.finishes[active] : -1;
+    tiles(section('پوشش'),finishes,finish,'finish',i=>choose('finishes',i),'studio-finishes');
     const spots=['لبه بالا','لبه پایین','دیواره','اتصال'];
     if(d.tiers===1)spots.pop();
     if(position>=spots.length)position=0;
@@ -655,6 +681,7 @@ export function openStudio(renderer, scene, query) {
       const matches=p=>p.id===id&&(target==null||p.tier===target);
       const count=id===11?+d.drizzle:d.items.filter(matches).length;
       row.classList.toggle('is-chosen',!!count);
+      if(count)toolIcon(row,'check');
       function toggle(){
         if(id===16)return numberPicker({design:d,stage,openSheet,dialog,add,button,apply:digit=>mutate({digit,...(count?{}:{add:16})})});
         if(id===11)return mutate({drizzle:!count});
@@ -664,8 +691,7 @@ export function openStudio(renderer, scene, query) {
       const picture=button(row,'','add-item-'+id,toggle,{cls:'pick-item',selected:!!count});
       picture.setAttribute('aria-label',id===16?'انتخاب عدد شمع':(count&&edible(id)?'انتخاب‌شده، ':count&&(id===11||id===15)?'حذف ':'افزودن ')+names[id]);
       thumbnail(picture,'topper',id);
-      const label=add(picture,'b','',names[id]+(id===16&&count?' '+fa(d.digit):''));
-      if(count)toolIcon(label,'check');
+      add(picture,'b','',names[id]+(id===16&&count?' '+fa(d.digit):''));
       if(id===8)add(picture,'small','sweet-note','سفیده تخم‌مرغ و شکر');
       if(edible(id)){
         if(count){
@@ -778,6 +804,7 @@ export function openStudio(renderer, scene, query) {
     announce(message);
     message = '';
     options.scrollTop = scroll;
+    updateScrollHint();
     if (focus)
       options
         .querySelector('[data-control="' + CSS.escape(focus) + '"]')

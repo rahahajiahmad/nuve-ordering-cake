@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { makeTier, contact } from './cake.js';
 import { createSection } from './layers.js';
+import { createUncoatedTier } from './filling.js';
 import { ornament, drizzle, diameters } from './party.js';
 import { createBox, baseDepth, innerWidth } from './packaging.js';
-import { hex } from './product.js';
+import { hasCoating, hex } from './product.js';
 
 function shadow(size, item, id) {
   // Project the actual silhouette onto the icing. A berry casts a wider contact
@@ -55,7 +56,7 @@ function shadow(size, item, id) {
 
 const tint = value => hex[value] ?? value;
 
-export function compose(d, page, old) {
+export function compose(d, page, old, previewCoating) {
   const dimensions = d.info.dimensions.map((t) => ({ ...t, height: t.height / 10 }));
   if (page === 1) return createSection(d.shape, d.base, d.recipe, [dimensions[0]]);
   const root = new THREE.Group();
@@ -76,8 +77,10 @@ export function compose(d, page, old) {
       cream: d.flavors?.[i]?.cream ?? d.cream,
       recipe: d.recipe,
     };
-    const key = 'tier' + i + JSON.stringify(spec);
-    const tier = reuse.get(key) ?? makeTier(spec);
+    const bare = page === 2 && !hasCoating(d, i) &&
+      previewCoating !== null && previewCoating !== i;
+    const key = 'tier' + i + (bare ? '/bare' : '') + JSON.stringify(spec);
+    const tier = reuse.get(key) ?? (bare ? createUncoatedTier(spec) : makeTier(spec));
     if (!reuse.has(key)) tier.add(contact(radius, d.shape));
     tier.name = key;
     tier.userData.tier = i;

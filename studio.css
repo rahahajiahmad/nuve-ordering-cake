@@ -884,18 +884,19 @@ body.studio {
   background: #fae5d7;
   box-shadow: inset 0 -3px var(--accent);
 }
-.studio-tile > .tool-icon {
+.studio :is(.studio-tile, .studio-decoration) > .tool-icon {
   position: absolute;
-  right: 6px;
-  top: 6px;
-  background: var(--accent);
+  inset-inline-start: 7px;
+  top: 7px;
+  background: var(--accent-dark);
   border-radius: 50%;
-  width: 16px;
-  height: 16px;
-  padding:2px;
+  width: 20px;
+  height: 20px;
+  padding: 3px;
   stroke-width:3;
   color: white;
   z-index:1;
+  pointer-events: none;
 }
 .studio .studio-choices button[aria-pressed='true'] {
   color: white;
@@ -1034,19 +1035,24 @@ body.studio {
 }
 .studio .scroll-more {
   position: absolute;
-  bottom: 100px;
-  left: 50%;
-  transform: translateX(-50%);
-  font-size: 12px;
-  min-height: 36px;
-  background: #fffaf5f5;
+  z-index: 2;
+  inset-inline-end: max(7px, calc(var(--side-padding) / 2));
+  top: 0;
+  transform: translateY(-65%);
+  width: 27px;
+  height: 27px;
+  display: grid;
+  place-items: center;
+  background: var(--paper);
   border: 1px solid var(--line);
-  color: var(--accent);
-  padding: 4px 12px;
-  border-radius: 30px;
-  box-shadow: 0 3px 8px #49202016;
+  color: var(--accent-dark);
+  border-radius: 50%;
+  box-shadow: 0 2px 5px #49202020;
+  pointer-events: none;
 }
+.studio .scroll-more .tool-icon { width: 17px; height: 17px; stroke-width: 2.4; }
 .studio .studio-footer {
+  position: relative;
   padding: 8px var(--side-padding) max(9px, env(safe-area-inset-bottom));
   background: #fffaf4;
 }
@@ -1259,9 +1265,6 @@ body.studio {
   .studio .studio-boxes small {
     font-size: 11px;
   }
-  .studio .scroll-more {
-    bottom: 93px;
-  }
 }
 @media (min-width: 620px) and (max-width: 767px) {
   .studio .studio-recipes {
@@ -1314,18 +1317,6 @@ body.studio {
   .studio .studio-step {
     min-width: 0;
   }
-}
-.studio .studio-actions .scroll-more {
-  position: static;
-  transform: none;
-  box-shadow: none;
-  min-width: 48px;
-  min-height: 44px;
-  line-height: 1.5;
-  border: none;
-  padding: 0 5px;
-  font-weight: 700;
-  background: transparent;
 }
 .studio .studio-actions {
   align-items: center;
@@ -1397,7 +1388,7 @@ body.studio {
   filter:drop-shadow(0 4px 3px #4d311526);transition:transform .22s ease-out
 }
 .studio .studio-decoration-list,.studio .filling-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
-.studio .studio-decoration{display:flex;flex-direction:column;justify-content:flex-start;gap:3px;text-align:center}
+.studio .studio-decoration{position:relative;display:flex;flex-direction:column;justify-content:flex-start;gap:3px;text-align:center}
 .studio .studio-decoration .pick-item{width:100%;border:0;padding:0}
 .studio .studio-decoration .studio-thumbnail,.studio .filling-grid .studio-thumbnail{width:100%;height:clamp(64px,17vw,92px);object-fit:contain}
 .studio .studio-decoration .studio-quantity{grid-template-columns:36px minmax(16px,1fr) 36px;width:min(100%,120px);gap:0;margin-top:auto}
@@ -1458,7 +1449,8 @@ body.studio {
 .studio .studio-options .studio-tile,.studio .studio-decoration{background:#fffdf8;border-radius:15px;border-color:var(--line)}
 .studio .studio-tile-copy b,.studio .studio-decoration-copy b{font-size:14px;font-weight:500}
 .studio .studio-options .studio-tile[aria-pressed=true],.studio .studio-decoration.is-chosen,.studio .sheet .studio-tile[aria-pressed=true]{
- background:linear-gradient(160deg,#fff6e5,#ffeadd);border-color:var(--accent);color:var(--accent-dark);
+ background:#fff0e4;border-color:var(--accent);color:var(--accent-dark);
+ box-shadow:inset 0 0 0 1px var(--accent);
 }
 .studio .studio-tile[aria-pressed=true] b,.studio .is-chosen b{font-weight:650}
 .studio .studio-footer{background:#fffbf4;border-top:1px solid var(--line)}
@@ -1579,6 +1571,29 @@ body.studio {
 @media(max-width:360px){
  .studio .studio-identity:after{display:none}
  .studio .studio-swatches{grid-template-columns:repeat(4,minmax(44px,1fr));row-gap:4px}
+}
+
+.studio .studio-steps {
+  gap: 4px;
+  padding-block: 5px;
+}
+.studio .studio-steps .studio-step {
+  border: 1px solid transparent;
+  border-radius: 10px;
+  gap: 3px;
+}
+.studio .studio-steps .studio-step[aria-current='step'] {
+  background: #faebdf;
+  border-color: #deb4a2;
+  color: var(--accent-dark);
+}
+.studio .studio-steps .studio-step[aria-current='step'] .studio-step-index {
+  background: var(--accent-dark);
+  color: white;
+}
+.studio .studio-shapes .studio-tile-copy {
+  width: 100%;
+  text-align: center;
 }
 
 
