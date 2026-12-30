@@ -119,9 +119,50 @@ function layer(shape,radius,flavor,cream=false){
 }
 
 const widths=[.292,.235,.138,.165,.162,.085,.139,.095,.125,.144];
-function portion(id,variant){
 
-  const kind=[0,3,1,2,-1,5][id];
+function strawberryCut(variant) {
+  const segments = 40;
+  const half = variant % 3 === 0;
+  const depth = half ? .068 : .028;
+  const positions = [], colors = [], indices = [];
+  const core = new T.Color('#fff1c8'), flesh = new T.Color('#ee7a73');
+  const edge = new T.Color('#bd292e'), skin = new T.Color('#a41523');
+  const color = new T.Color();
+  // The cut face is flat. The outer rows curve down into the skin.
+  const rings = [
+    [.001, depth], [.23, depth], [.48, depth], [.76, depth],
+    [.91, depth], [1, depth], [.83, depth * .36], [.43, .002], [.001, 0],
+  ];
+  rings.forEach(([radius, y], row) => {
+    for (let j = 0; j <= segments; j++) {
+      const angle = j * tau / segments;
+      const taper = .78 + .30 * Math.cos(angle);
+      const ripple = 1 + .025 * Math.cos(7 * angle);
+      const width = half ? .108 : .089;
+      const length = half ? .145 : .112;
+      positions.push(radius * width * Math.sin(angle) * taper * ripple, y,
+        radius * length * Math.cos(angle) * ripple);
+      if (row >= 6) color.copy(skin).multiplyScalar(.91 + .09 * Math.cos(angle * 13 + row));
+      else if (row >= 4) color.copy(flesh).lerp(edge, row === 5 ? 1 : .64);
+      else color.copy(core).lerp(flesh, clamp(radius * 1.23 + .10 * Math.cos(9 * angle)));
+      colors.push(color.r, color.g, color.b);
+      if (row && j) {
+        const i = row * (segments + 1) + j;
+        indices.push(i - segments - 2, i - 1, i, i - segments - 2, i, i - segments - 1);
+      }
+    }
+  });
+  const geometry = new T.BufferGeometry();
+  geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return mesh(geometry, { vertexColors: true, roughness: .49 });
+}
+
+function portion(id,variant){
+  if(id===0)return strawberryCut(variant);
+  const kind=[-1,3,1,2,-1,5][id];
   if(kind>=0){
     const piece=ornament(kind,variant);
     const k=widths[id]/diameters[kind];
@@ -159,7 +200,7 @@ function portion(id,variant){
 }
 
 export function ingredient(id){
-  const sample=new T.Group(), n=id===0?1:id===1?3:id>=5?5:3;
+  const sample=new T.Group(), n=id>=5?5:3;
   for(let i=0;i<n;i++){
     const part=portion(id,i);
     const a=i*tau/n, r=n===1?0:widths[id]*(n===2?.32:n===3?.45:.67);
