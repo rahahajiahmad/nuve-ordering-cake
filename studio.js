@@ -128,13 +128,55 @@ export function openStudio(renderer, scene, query) {
   const options = add(panel, 'section', 'studio-options');
   options.setAttribute('aria-labelledby', 'studio-title');
   const footer = add(panel, 'footer', 'studio-footer');
-  const scrollHint = add(footer, 'span', 'scroll-more');
+  const scrollHint = button(footer, '', 'scroll-more', scrollFurther, { cls: 'scroll-more' });
   scrollHint.hidden = true;
-  scrollHint.setAttribute('aria-hidden', 'true');
+  const hintLabel = add(scrollHint, 'span');
   toolIcon(scrollHint, 'down');
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  let revealedPiping = false;
+  function nextSection() {
+    const bottom = options.getBoundingClientRect().bottom;
+    for (const section of options.querySelectorAll('[data-guide]')) {
+      if (section.getBoundingClientRect().top + 100 > bottom) return section;
+      if (section.dataset.guide === 'finish') {
+        const hiddenCard = [...section.querySelectorAll('.studio-tile')]
+          .find(card => card.getBoundingClientRect().bottom > bottom + 2);
+        if (hiddenCard) return hiddenCard;
+      }
+    }
+  }
+  function scrollFurther() {
+    const target = nextSection();
+    const distance = target
+      ? target.getBoundingClientRect().top - options.getBoundingClientRect().top - 12
+      : options.clientHeight * .8;
+    options.scrollBy({top: target ? distance : Math.max(100, options.clientHeight * .8),
+      behavior: reducedMotion.matches ? 'instant' : 'smooth'});
+  }
+  function revealSection(key) {
+    const target = options.querySelector('[data-guide="' + key + '"]');
+    if (!target) return;
+    const bounds = options.getBoundingClientRect();
+    const top = target.getBoundingClientRect().top;
+    if (top + 160 <= bounds.bottom) return;
+    options.scrollBy({top: top - bounds.top - 12, behavior: reducedMotion.matches ? 'instant' : 'smooth'});
+  }
   function updateScrollHint() {
-    const remaining = options.scrollHeight - options.scrollTop - options.clientHeight;
-    scrollHint.hidden = page < 1 || page > 3 || !options.clientHeight || remaining <= 4;
+    const last = options.lastElementChild;
+    const bottom = options.getBoundingClientRect().bottom;
+    const remaining = last ? last.getBoundingClientRect().bottom - bottom : 0;
+    const space = footer.classList.contains('has-guide') ? 36 : 0;
+    const overflow = options.clientHeight > 0 && remaining + options.scrollTop > space + 2;
+    footer.classList.toggle('has-guide', overflow);
+    scrollHint.hidden = !overflow || remaining <= 2;
+    if (scrollHint.hidden) return;
+    const labels = {cream:'انتخاب کرم بین لایه‌ها', filling:'انتخاب مواد میانی', finish:'انتخاب پوشش', piping:'انتخاب ماسوره'};
+    const fallback = ['ادامه تنظیمات اندازه', options.querySelector('.filling-grid') ? 'مواد میانی بیشتر' : 'ادامه انتخاب طعم', 'ادامه خامه‌کاری', 'تزئینات بیشتر', 'ادامه سفارش'];
+    const target = nextSection();
+    const label = target?.classList.contains('studio-tile')
+      ? 'پوشش‌های بیشتر و ماسوره'
+      : labels[target?.dataset.guide] || fallback[page];
+    if (hintLabel.textContent !== label) hintLabel.textContent = label;
   }
   options.addEventListener('scroll', updateScrollHint, { passive: true });
   const optionsSize = new ResizeObserver(updateScrollHint);
@@ -155,7 +197,7 @@ export function openStudio(renderer, scene, query) {
     add(total,'strong','',money(design.info.price));
   },{cls:'price-details'});
   const priceLabel = add(amount,'span');
-  toolIcon(amount,'up');
+  toolIcon(amount,'receipt');
   amount.setAttribute('aria-haspopup','dialog');
   const actions = add(footer, 'div', 'studio-actions');
   const back = button(actions, 'بازگشت', 'back', goBack, { cls: 'studio-back' });
@@ -351,8 +393,9 @@ export function openStudio(renderer, scene, query) {
     else query.set('review', checkout);
     history[push ? 'pushState' : 'replaceState'](null, '', '?' + query);
   }
-  function section(title, detail = '') {
+  function section(title, detail = '', guide) {
     const group = add(options, 'section', 'studio-group');
+    if (guide) group.dataset.guide = guide;
     if (title) {
       const heading = add(group, 'div', 'studio-group-head');
       add(heading, 'h2', '', title);
@@ -543,10 +586,15 @@ export function openStudio(renderer, scene, query) {
       });
     },{cls:'layout-trigger'});
     tiles(section('اسفنج','پسته‌ای · کیلویی ۸۰ هزار بیشتر'),bases.map(name=>name.replace('اسفنج ','')),commonTaste('base'),'base',base=>changeTaste({base}),'studio-shapes');
-    tiles(section('کرم بین لایه‌ها','وانیلی با قیمت پایه، بقیه کیلویی ۶۰ هزار تومان بیشتر'),creams,commonTaste('cream'),'cream',cream=>{if(commonTaste('cream')===cream)stage.replay();else changeTaste({cream})},'ingredients');
+    const creamGroup = section('کرم بین لایه‌ها','وانیلی با قیمت پایه، بقیه کیلویی ۶۰ هزار تومان بیشتر','cream');
+    tiles(creamGroup, creams, commonTaste('cream'), 'cream', cream => {
+      if (commonTaste('cream') === cream) return stage.replay();
+      const firstChoice = scoped.some(tier => tier.cream < 0);
+      if (changeTaste({cream}) && firstChoice) revealSection('filling');
+    }, 'ingredients');
     if(f.cream===1)add(options,'small','fees','شکلات ذوب‌شده و خامه با بافت نرم و غلیظ');
     if(f.cream>=0){
-      const ingredients=section('مواد میانی',fa(f.mix.length)+' از ۴ · تا ۳ از هر گروه');
+      const ingredients=section('مواد میانی',fa(f.mix.length)+' از ۴ · تا ۳ از هر گروه','filling');
       add(ingredients,'small','fees','از ماده سوم · کیلویی ۷۰ هزار تومان بیشتر');
       const common=shared?f.mix.filter(id=>design.flavors.slice(0,design.tiers).every(t=>t.mix.includes(id))):f.mix;
       tiles(ingredients,fillings,common,'ingredient',id=>{
@@ -600,11 +648,16 @@ export function openStudio(renderer, scene, query) {
     }
     palette('رنگ خامه','swatch',coatingTiers.map(i=>d.colors[i]),'body',shared?null:active,v=>choose('colors',v));
     const finish = coated && coatingTiers.every(i => d.finishes[i] === d.finishes[active]) ? d.finishes[active] : -1;
-    tiles(section('پوشش'),finishes,finish,'finish',i=>choose('finishes',i),'studio-finishes');
+    tiles(section('پوشش', '', 'finish'), finishes, finish, 'finish', i => {
+      if (choose('finishes', i) && !revealedPiping) {
+        revealedPiping = true;
+        revealSection('piping');
+      }
+    }, 'studio-finishes');
     const spots=['لبه بالا','لبه پایین','دیواره','اتصال'];
     if(d.tiers===1)spots.pop();
     if(position>=spots.length)position=0;
-    choices(section('ماسوره'),spots,position,'position',i=>{position=i;refresh(true)});
+    choices(section('ماسوره', '', 'piping'),spots,position,'position',i=>{position=i;refresh(true)});
     add(options,'small','fees','ریسه خامه‌ای یا سه محل ماسوره روی یک طبقه · ۱۲۰ هزار تومان بیشتر');
     const first=position===3?1:0;
     const scope=d.pipeScopes[position]<first?-1:d.pipeScopes[position];
