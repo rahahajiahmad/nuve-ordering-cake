@@ -125,8 +125,8 @@ function strawberryCut(variant) {
   const half = variant % 3 === 0;
   const depth = half ? .068 : .028;
   const positions = [], colors = [], indices = [];
-  const core = new T.Color('#fff1c8'), flesh = new T.Color('#ee7a73');
-  const edge = new T.Color('#bd292e'), skin = new T.Color('#a41523');
+  const core = new T.Color('#ed9c8b'), flesh = new T.Color('#d72b37');
+  const edge = new T.Color('#ae1827'), skin = new T.Color('#901322');
   const color = new T.Color();
   // The cut face is flat. The outer rows curve down into the skin.
   const rings = [
@@ -140,11 +140,16 @@ function strawberryCut(variant) {
       const ripple = 1 + .025 * Math.cos(7 * angle);
       const width = half ? .108 : .089;
       const length = half ? .145 : .112;
-      positions.push(radius * width * Math.sin(angle) * taper * ripple, y,
-        radius * length * Math.cos(angle) * ripple);
+      const x = radius * Math.sin(angle) * taper;
+      const z = radius * Math.cos(angle);
+      positions.push(width * x * ripple, y, length * z * ripple);
       if (row >= 6) color.copy(skin).multiplyScalar(.91 + .09 * Math.cos(angle * 13 + row));
       else if (row >= 4) color.copy(flesh).lerp(edge, row === 5 ? 1 : .64);
-      else color.copy(core).lerp(flesh, clamp(radius * 1.23 + .10 * Math.cos(9 * angle)));
+      else {
+        const pith = 1 - smooth(Math.hypot(x / .19, (z - .11) / .49));
+        const fibers = .05 * (1 + Math.cos(11 * angle + radius * 7)) * radius;
+        color.copy(flesh).lerp(core, clamp(pith * .64 + fibers));
+      }
       colors.push(color.r, color.g, color.b);
       if (row && j) {
         const i = row * (segments + 1) + j;
