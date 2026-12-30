@@ -132,6 +132,8 @@ function valid(d) {
     range(d.requested * 2, 12, 2) &&
     range(d.pattern, 4) &&
     Array.isArray(d.fixedCounts)&&d.fixedCounts.length<=10&&d.fixedCounts.every(id=>range(id,10)&&edible(id))&&
+    Array.isArray(d.pipeColors) && d.pipeColors.length===3 &&
+    d.pipeColors.every(row=>Array.isArray(row)&&row.length===4&&row.every(c=>c===null||range(c,colors.length-1)||typeof c==='string'&&/^#[0-9a-f]{6}$/i.test(c))) &&
     range(d.decorScope,2,-1) && Array.isArray(d.pipeScopes) && d.pipeScopes.length===4 && d.pipeScopes.every(n=>range(n,2,-1)) && range(d.density,2) && range(d.boost,10,-1) && d.items?.filter?.(p=>p?.id===12||p?.id===13)?.length<=12 &&
     range(d.digit, 99) && range(d.shuffle, 65535) &&
     typeof d.inscription === 'string' &&
@@ -181,9 +183,11 @@ export function change(d, patch) {
     next.pipeScopes=next.pipeScopes.map((scope,j)=>{
       if(scope<next.tiers)return scope;
       const style=next.pipes[scope][j];
+      const color=next.pipeColors[scope][j]??next.borderColors[scope];
+      next.pipeColors=next.pipeColors.map((row,i)=>row.map((value,k)=>i===next.tiers-1&&k===j?color:value));
       next.pipes=next.pipes.map((row,i)=>row.map((value,k)=>k===j?(i===next.tiers-1&&(j!==3||i>0)?style:0):value));
       next.borders=next.pipes.map(row=>row[0]);
-      return next.tiers-1;
+      return j===3&&next.tiers===1?-1:next.tiers-1;
     });
   }
   if(next.decorScope>=next.tiers)next.decorScope=next.tiers-1;
@@ -251,7 +255,7 @@ export function encode({
   pattern,
   borderColors,
   inscription,
-  digit, flavors, pipes, shuffle, density, boost, autoDensity, fixedCounts, decorScope, pipeScopes,
+  digit, flavors, pipes, shuffle, density, boost, autoDensity, fixedCounts, decorScope, pipeScopes, pipeColors,
 }) {
   return (
     'v3.' +
@@ -271,7 +275,7 @@ export function encode({
       pattern,
       borderColors,
       inscription,
-      digit, flavors, pipes, shuffle, density, boost, autoDensity, fixedCounts, decorScope, pipeScopes,
+      digit, flavors, pipes, shuffle, density, boost, autoDensity, fixedCounts, decorScope, pipeScopes, pipeColors,
     ])
   );
 }
@@ -288,6 +292,7 @@ export function initial(query = new URLSearchParams()) {
     flavors:Array.from({length:3},()=>({base:0,cream:-1,mix:[]})),
     pipes:Array.from({length:3},()=>[0,0,0,0]),
     borderColors: [0, 0, 0],
+    pipeColors: Array.from({length:3},()=>Array(4).fill(null)),
     inscription: '',
     digit: 1,
     finishes: [0, 0, 0],
@@ -319,7 +324,7 @@ export function initial(query = new URLSearchParams()) {
           pattern = 0,
           borderColors = colors,
           inscription = '',
-          digit = 1, flavors, pipes, shuffle=0,density=1,boost=-1,autoDensity=false,fixedCounts=[],decorScope=-1,pipeScopes=[-1,-1,-1,-1],
+          digit = 1, flavors, pipes, shuffle=0,density=1,boost=-1,autoDensity=false,fixedCounts=[],decorScope=-1,pipeScopes=[-1,-1,-1,-1],pipeColors=d.pipeColors,
         ] = JSON.parse(saved.slice(3));
         if(typeof autoDensity!=='boolean'||!Array.isArray(list)||list.length>3*maxima.reduce((sum,n)=>sum+n,0)||
           list.some(p=>!Array.isArray(p)||!Number.isFinite(p[1])||!Number.isFinite(p[2])||
@@ -330,7 +335,7 @@ export function initial(query = new URLSearchParams()) {
           pattern,
           borderColors,
           inscription,
-          digit, shuffle, density, boost, autoDensity, fixedCounts, decorScope, pipeScopes,
+          digit, shuffle, density, boost, autoDensity, fixedCounts, decorScope, pipeScopes, pipeColors,
           tiers,
           weight,
           base,

@@ -36,3 +36,4 @@ Thumbs.db
 *.tgz
 /public/fonts/peyda/
 !.qa/tier-scope.mjs
+!.qa/mobile-fix.mjs

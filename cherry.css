@@ -98,3 +98,15 @@ body.studio .studio-logo:before,body.studio .studio-identity:after{content:none!
   .studio .studio-swatches{grid-template-columns:repeat(4,minmax(44px,1fr));row-gap:4px}
 }
 
+
+@media (max-width: 767px) and (orientation: portrait) {
+  body.studio[data-page='0'] {
+    grid-template-rows: auto minmax(136px, 32fr) minmax(0, 68fr);
+  }
+  .studio[data-page='0'] .studio-options .studio-shapes .studio-tile {
+    gap: 4px;
+  }
+  .studio[data-page='0'] .studio-options .studio-shapes .studio-thumbnail {
+    height: 42px;
+  }
+}

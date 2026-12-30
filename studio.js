@@ -347,7 +347,7 @@ export function openStudio(renderer, scene, query) {
     }
     return group;
   }
-  function sample(category, i) {
+  function sample(category, i, tier=active) {
     const d = design,
       shape = d.shape;
     if (category === 'topper') return ornament(i, 0, false, d.digit);
@@ -367,15 +367,16 @@ export function openStudio(renderer, scene, query) {
       shape: shapeOnly ? i : shape,
       radius: 1,
       height: shapeOnly ? 0.59 : 0.83,
-      color: colorValue(d.colors[active]),
-      finish: category === 'finish' ? i : d.finishes[active],
-      border: category === 'border' ? i : 0,
-      borderColor: colorValue(d.borderColors[active]),
-      base: d.flavors[active].base,cream:d.flavors[active].cream,
+      color: colorValue(d.colors[tier]),
+      finish: category === 'finish' ? i : d.finishes[tier],
+      pipes: category === 'border' ? Array.from({length:4},(_,site)=>site===position?i:0) : [0],
+      pipeColors: d.pipeColors[tier].map(c=>colorValue(c??d.borderColors[tier])),
+      borderColor: colorValue(d.borderColors[tier]),
+      base: d.flavors[tier].base,cream:d.flavors[tier].cream,
       recipe: d.recipe,
     });
   }
-  function thumbnail(parent, category, i) {
+  function thumbnail(parent, category, i, tier=active) {
     const image = add(parent, 'img', 'studio-thumbnail');
     image.alt = '';
     const key = ['ingredient','cream','base'].includes(category)?category+i:category==='pattern'?category+i+design.shape:
@@ -383,7 +384,7 @@ export function openStudio(renderer, scene, query) {
       i +
       '-' +
       (category === 'shape'
-        ? [design.colors[active], design.finishes[active], design.base, design.recipe].join('/')
+        ? [design.colors[tier], design.finishes[tier], design.base, design.recipe].join('/')
         : category === 'topper'
           ? i === 16
             ? design.digit
@@ -392,25 +393,25 @@ export function openStudio(renderer, scene, query) {
             ? encode(design)
             : [
                 design.shape,
-                design.flavors[active].base,
-                design.flavors[active].cream,
-                design.colors[active],
-                design.finishes[active],
-                design.borderColors[active],
+                design.flavors[tier].base,
+                design.flavors[tier].cream,
+                design.colors[tier],
+                design.finishes[tier],
+                design.borderColors[tier],
                 design.weight,
                 design.tiers,
               ].join('/'));
-    image.src = stage.thumbnail(key, () => sample(category, i));
+    image.src = stage.thumbnail(category==='border'?key+'/'+position+'/'+design.pipeColors[tier][position]:key, () => sample(category, i,tier));
     return image;
   }
-  function tiles(parent, labels, current, category, select, gridClass = '', text = []) {
+  function tiles(parent, labels, current, category, select, gridClass = '', text = [], tier=active) {
     const grid = add(parent, 'div', 'studio-tiles ' + gridClass);
     labels.forEach((label, i) => {
       const card = button(grid, '', category + i, () => select(i), {
         selected: Array.isArray(current)?current.includes(i):current === i,
         cls: 'studio-tile',
       });
-      thumbnail(card, category, i);
+      thumbnail(card, category, i,tier);
       const body = add(card, 'span', 'studio-tile-copy');
       add(body, 'b', '', label);
       if (text[i]) add(body, 'small', '', text[i]);
@@ -559,37 +560,55 @@ export function openStudio(renderer, scene, query) {
       mutate({ [k]:d[k].map((v,i)=>inScope(i)?value:v) });
     }
 
-    function palette(k,title,key){
-      const row=add(section(title,colorName(d[k][active])),'div','studio-swatches');
+    function palette(title,key,values,tint,tier,apply){
+      const current=values.every(value=>value===values[0])?values[0]:undefined;
+      const row=add(section(title,current===undefined?'چند رنگ':colorName(current)),'div','studio-swatches');
       colors.forEach((name,i)=>{
-        const b=button(row,'',key+i,()=>choose(k,i),{selected:i===d[k][active]});
+        const b=button(row,'',key+i,()=>apply(i),{selected:i===current});
         b.style.setProperty('--swatch',hex[i]);b.title=name;b.setAttribute('aria-label',name);add(b,'span','',name);
       });
-      const custom=typeof d[k][active]==='string';
-      const b=button(row,'',key+'-custom',()=>openMixer({panel,add,button,stage,start:colorValue(d[k][active]),edge:k==='borderColors',tier:shared?null:active,apply:v=>choose(k,v)}),{selected:custom});
-      b.style.setProperty('--swatch',custom?d[k][active]:'conic-gradient(#ea9b9a,#f6ce7b,#8bbd8b,#80accf,#bf9ace,#ea9b9a)');
+      const custom=typeof current==='string';
+      const b=button(row,'',key+'-custom',()=>openMixer({panel,add,button,stage,start:colorValue(values[0]),tint,tier,apply}),{selected:custom});
+      b.style.setProperty('--swatch',custom?current:'conic-gradient(#ea9b9a,#f6ce7b,#8bbd8b,#80accf,#bf9ace,#ea9b9a)');
       b.setAttribute('aria-label','رنگ خودت');b.title='رنگ خودت';add(b,'span','','رنگ خودت');
     }
-    palette('colors','رنگ خامه','swatch');
+    const coatingTiers=d.info.dimensions.map((_,i)=>i).filter(inScope);
+    palette('رنگ خامه','swatch',coatingTiers.map(i=>d.colors[i]),'body',shared?null:active,v=>choose('colors',v));
     tiles(section('پوشش'),finishes,d.finishes[active],'finish',i=>choose('finishes',i),'studio-finishes');
     const spots=['لبه بالا','لبه پایین','دیواره','اتصال'];
     if(d.tiers===1)spots.pop();
     if(position>=spots.length)position=0;
     choices(section('ماسوره'),spots,position,'position',i=>{position=i;refresh(true)});
     add(options,'small','fees','ریسه خامه‌ای یا سه محل ماسوره روی یک طبقه · ۱۲۰ هزار تومان بیشتر');
-    const scope=d.pipeScopes[position];
     const first=position===3?1:0;
-    const style=d.pipes[Math.max(first,scope)][position]||d.pipes.find(row=>row[position])?.[position]||0;
-    function setPiping(id,target){
-      const pipes=d.pipes.map((row,i)=>row.map((old,j)=>j!==position?old:(i>=first&&(target<0||target===i)?id:0)));
-      mutate({pipes,pipeScopes:d.pipeScopes.map((old,j)=>j===position?target:old)});
+    const scope=d.pipeScopes[position]<first?-1:d.pipeScopes[position];
+    const eligible=d.info.dimensions.map((_,i)=>i).filter(i=>i>=first&&(scope<0||i===scope));
+    const styles=eligible.map(i=>d.pipes[i][position]);
+    const style=styles.every(id=>id===styles[0])?styles[0]:-1;
+    const source=eligible.find(i=>d.pipes[i][position])??eligible[0];
+    const finishTiers=coatingTiers.filter(i=>d.finishes[i]===5);
+    if(finishTiers.length)palette('رنگ روکش چکه‌ای','glaze',finishTiers.map(i=>d.borderColors[i]),'glaze',shared?null:active,v=>{
+      // Snapshot legacy piping colors before changing the glaze fallback.
+      const pipeColors=d.pipeColors.map((row,i)=>finishTiers.includes(i)?row.map(c=>c??d.borderColors[i]):row);
+      mutate({pipeColors,borderColors:d.borderColors.map((c,i)=>finishTiers.includes(i)?v:c)});
+    });
+    function setPiping(id,target,move=false){
+      const applies=i=>i>=first&&(target<0||target===i);
+      const pipes=d.pipes.map((row,i)=>row.map((old,j)=>j!==position?old:applies(i)?id:0));
+      const color=d.pipeColors[source][position]??d.borderColors[source];
+      const pipeColors=d.pipeColors.map((row,i)=>row.map((old,j)=>move&&j===position&&applies(i)?color:old));
+      mutate({pipes,pipeColors,pipeScopes:d.pipeScopes.map((old,j)=>j===position?target:old)});
     }
-    if(d.tiers>1)placementSelect(section(),'pipe-scope','محل '+spots[position],scope,target=>setPiping(style,target),first);
-    tiles(section(),borders,style,'border',id=>{
-      setPiping(id,scope);
-    },'studio-shapes');
-    if(d.pipes.some(p=>p.some(Boolean))||d.finishes[active]===5)palette('borderColors','رنگ حاشیه','edge');
+    if(d.tiers>1)placementSelect(section(),'pipe-scope','محل '+spots[position],scope,target=>setPiping(d.pipes[source][position],target,true),first);
+    const labels=[...borders];
+    labels[0]='بدون ماسوره';
+    tiles(section(),labels,style,'border',id=>setPiping(id,scope),'studio-shapes',[],source);
+    const piped=eligible.filter(i=>d.pipes[i][position]);
+    if(piped.length)palette('رنگ ماسوره '+spots[position],'edge',piped.map(i=>d.pipeColors[i][position]??d.borderColors[i]),'pipe-'+position,scope<0?null:scope,v=>{
+      mutate({pipeColors:d.pipeColors.map((row,i)=>row.map((c,j)=>j===position&&piped.includes(i)?v:c))});
+    });
   }
+
   function placementSelect(parent,key,label,value,apply,start=0){
     const field=add(parent,'label','tier-field');
     const select=add(field,'select','tier-switch');

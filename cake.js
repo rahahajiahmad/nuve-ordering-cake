@@ -583,7 +583,7 @@ function pastryBorder(edge, height, styles, color, finish, site) {
   return new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color,vertexColors:true,roughness:.56,side:THREE.DoubleSide}));
 }
 
-export function makeTier({ shape, radius, height, color, borderColor = color, finish = 0, border = 0, pipes = [border], base = 0, recipe = 0, cream }) {
+export function makeTier({ shape, radius, height, color, borderColor = color, finish = 0, border = 0, pipes = [border], pipeColors, base = 0, recipe = 0, cream }) {
   const tier = new THREE.Group();
   const edge = outline(shape, radius);
   const icingHeight=finish===5 ? height-.05 : height;
@@ -592,15 +592,15 @@ export function makeTier({ shape, radius, height, color, borderColor = color, fi
   tier.add(coating);
   if(finish===5){
     const glaze=drip(edge,icingHeight,borderColor);
-    glaze.traverse(node=>{if(node.isMesh)node.userData.tint='edge'});
+    glaze.traverse(node=>{if(node.isMesh)node.userData.tint='glaze'});
     tier.add(glaze);
   }
   tier.userData.pipes=[...pipes];
   const borders=[];
   pipes.forEach((style,site)=>{
     if(!style)return;
-    const strand=pastryBorder(edge,height,pipes,borderColor,finish,site);
-    strand.userData.tint='edge';
+    const strand=pastryBorder(edge,height,pipes,pipeColors?.[site]??borderColor,finish,site);
+    strand.userData.tint='pipe-'+site;
     borders.push({site,style,geometry:strand.geometry});
     tier.add(strand);
   });

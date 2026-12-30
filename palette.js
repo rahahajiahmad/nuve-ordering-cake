@@ -15,16 +15,16 @@ function sliders(hex){
  const A=1.977998*x-2.428592*y+.450594*z,B=.025904*x+.782772*y-.808676*z;
  return [(360+Math.atan2(B,A)*180/Math.PI)%360,Math.hypot(A,B)*500,(.210454*x+.793618*y-.004072*z)*100];
 }
-export function openMixer({panel,add,button,stage,start,edge,tier,apply}){
+export function openMixer({panel,add,button,stage,start,tint,tier,apply}){
  const tools=document.querySelector('.header-tools');
  tools.inert=true;
  const node=add(panel,'section','mixer');
  node.setAttribute('aria-label','رنگ خودت');
  const heading=add(node,'div','mix-row');
- add(heading,'b','',edge?'رنگ ماسوره':'رنگ خامه');
+ add(heading,'b','','رنگ سفارشی');
  const patch=add(heading,'i','mix-chip');
  let color=start,frame;
- const preview=stage.tint(edge?'edge':'body',tier);
+ const preview=stage.tint(tint,tier);
  const ranges=['طیف','شدت','روشنایی'].map((title,i)=>{
    const row=add(node,'label','mix-row',title);
    const input=add(row,'input');input.type='range';input.min=i===2?31:0;input.max=[360,100,96][i];

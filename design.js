@@ -71,6 +71,7 @@ export function compose(d, page, old) {
       border: d.borders[i],
       borderColor:tint(d.borderColors?.[i]??d.colors[i]),
       pipes: d.pipes?.[i],
+      pipeColors: d.pipeColors?.[i].map(c=>tint(c??d.borderColors[i])),
       base: d.flavors?.[i]?.base ?? d.base,
       cream: d.flavors?.[i]?.cream ?? d.cream,
       recipe: d.recipe,
