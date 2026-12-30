@@ -170,7 +170,7 @@ export function openStudio(renderer, scene, query) {
     footer.classList.toggle('has-guide', overflow);
     scrollHint.hidden = !overflow || remaining <= 2;
     if (scrollHint.hidden) return;
-    const labels = {cream:'انتخاب کرم بین لایه‌ها', filling:'انتخاب مواد میانی', finish:'انتخاب پوشش', piping:'انتخاب ماسوره'};
+    const labels = {cream:'انتخاب کرم بین لایه‌ها', filling:'انتخاب مواد میانی', finish:'انتخاب پوشش', glaze:'رنگ روکش چکه‌ای', piping:'انتخاب ماسوره'};
     const fallback = ['ادامه تنظیمات اندازه', options.querySelector('.filling-grid') ? 'مواد میانی بیشتر' : 'ادامه انتخاب طعم', 'ادامه خامه‌کاری', 'تزئینات بیشتر', 'ادامه سفارش'];
     const target = nextSection();
     const label = target?.classList.contains('studio-tile')
@@ -631,7 +631,7 @@ export function openStudio(renderer, scene, query) {
       const current=!pending&&values.every(value=>value===values[0])?values[0]:undefined;
       const status = pending ? (coatingTiers.some(i => hasCoating(d, i)) ? 'پوشش متفاوت' : 'بدون روکش') :
         current === undefined ? 'چند رنگ' : colorName(current);
-      const row=add(section(title,status),'div','studio-swatches');
+      const row=add(section(title,status,tint === 'glaze' ? 'glaze' : undefined),'div','studio-swatches');
       colors.forEach((name,i)=>{
         const b=button(row,'',key+i,()=>apply(i),{selected:i===current});
         b.style.setProperty('--swatch',hex[i]);b.title=name;b.setAttribute('aria-label',name);add(b,'span','',name);
@@ -649,11 +649,19 @@ export function openStudio(renderer, scene, query) {
     palette('رنگ خامه','swatch',coatingTiers.map(i=>d.colors[i]),'body',shared?null:active,v=>choose('colors',v));
     const finish = coated && coatingTiers.every(i => d.finishes[i] === d.finishes[active]) ? d.finishes[active] : -1;
     tiles(section('پوشش', '', 'finish'), finishes, finish, 'finish', i => {
-      if (choose('finishes', i) && !revealedPiping) {
+      if (!choose('finishes', i)) return;
+      if (i === 5) revealSection('glaze');
+      else if (!revealedPiping) {
         revealedPiping = true;
         revealSection('piping');
       }
     }, 'studio-finishes');
+    const finishTiers=coatingTiers.filter(i=>d.finishes[i]===5);
+    if(finishTiers.length)palette('رنگ روکش چکه‌ای','glaze',finishTiers.map(i=>d.borderColors[i]),'glaze',shared?null:active,v=>{
+      // Snapshot legacy piping colors before changing the glaze fallback.
+      const pipeColors=d.pipeColors.map((row,i)=>finishTiers.includes(i)?row.map(c=>c??d.borderColors[i]):row);
+      mutate({pipeColors,borderColors:d.borderColors.map((c,i)=>finishTiers.includes(i)?v:c)});
+    });
     const spots=['لبه بالا','لبه پایین','دیواره','اتصال'];
     if(d.tiers===1)spots.pop();
     if(position>=spots.length)position=0;
@@ -665,12 +673,6 @@ export function openStudio(renderer, scene, query) {
     const styles=eligible.map(i=>d.pipes[i][position]);
     const style=styles.every(id=>id===styles[0])?styles[0]:-1;
     const source=eligible.find(i=>d.pipes[i][position])??eligible[0];
-    const finishTiers=coatingTiers.filter(i=>d.finishes[i]===5);
-    if(finishTiers.length)palette('رنگ روکش چکه‌ای','glaze',finishTiers.map(i=>d.borderColors[i]),'glaze',shared?null:active,v=>{
-      // Snapshot legacy piping colors before changing the glaze fallback.
-      const pipeColors=d.pipeColors.map((row,i)=>finishTiers.includes(i)?row.map(c=>c??d.borderColors[i]):row);
-      mutate({pipeColors,borderColors:d.borderColors.map((c,i)=>finishTiers.includes(i)?v:c)});
-    });
     function setPiping(id,target,move=false){
       const applies=i=>i>=first&&(target<0||target===i);
       const pipes=d.pipes.map((row,i)=>row.map((old,j)=>j!==position?old:applies(i)?id:0));
@@ -738,11 +740,11 @@ export function openStudio(renderer, scene, query) {
       function toggle(){
         if(id===16)return numberPicker({design:d,stage,openSheet,dialog,add,button,apply:digit=>mutate({digit,...(count?{}:{add:16})})});
         if(id===11)return mutate({drizzle:!count});
-        if(!edible(id))return mutate({[count&&id===15?'remove':'add']:id});
+        if(!edible(id))return mutate({add:id});
         if(!count)mutate(decorationPatch(d,id,target));
       }
       const picture=button(row,'','add-item-'+id,toggle,{cls:'pick-item',selected:!!count});
-      picture.setAttribute('aria-label',id===16?'انتخاب عدد شمع':(count&&edible(id)?'انتخاب‌شده، ':count&&(id===11||id===15)?'حذف ':'افزودن ')+names[id]);
+      picture.setAttribute('aria-label',id===16?'انتخاب عدد شمع':(count&&edible(id)?'انتخاب‌شده، ':count&&id===11?'حذف ':'افزودن ')+names[id]);
       thumbnail(picture,'topper',id);
       add(picture,'b','',names[id]+(id===16&&count?' '+fa(d.digit):''));
       if(id===8)add(picture,'small','sweet-note','سفیده تخم‌مرغ و شکر');
@@ -755,13 +757,14 @@ export function openStudio(renderer, scene, query) {
             dir=>mutate(decorationPatch(d,id,target,dir)));
           if(!remaining)add(row,'small','fees','برای این تزئین فضای بیشتری نیست.');
         }
-      }else if([11,15,16].includes(id)){
-        button(row,count?'حذف':id===16?'انتخاب عدد':'افزودن',id===11?'drizzle':'toggle'+id,()=>id===16&&count?mutate({remove:16}):toggle(),{cls:'studio-drizzle'});
+      }else if(id===16){
+        button(row,count?'حذف':'انتخاب عدد','toggle16',()=>count?mutate({remove:16}):toggle(),{cls:'studio-drizzle'});
       }else{
         const candles=d.items.filter(p=>p.id===12||p.id===13).length;
         const max=id===12||id===13?count+12-candles:maxima[id];
-        quantity(row,names[id],'topper-count-'+id,count,0,max,dir=>mutate({[dir>0?'add':'remove']:id}));
-        if(count>=max)add(row,'small','fees',id===12||id===13?'۱۲ شمع جا می‌گیرد. یک شمع بردار.':'سقف '+fa(max)+' عدد است.');
+        quantity(row,names[id],'topper-count-'+id,count,0,max,
+          dir=>id===11?mutate({drizzle:dir>0}):mutate({[dir>0?'add':'remove']:id}));
+        if(count>=max&&id!==11)add(row,'small','fees',id===12||id===13?'۱۲ شمع جا می‌گیرد. یک شمع بردار.':'سقف '+fa(max)+' عدد است.');
       }
     }
   }
