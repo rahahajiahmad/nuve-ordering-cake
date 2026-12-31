@@ -98,20 +98,20 @@ function calculate(d) {
       (rules.density[d.recipe] + d.base * rules.cocoaDelta) *
       ratios.reduce((s, k) => s + k * k, 0)) /
     1000;
-  const min = Math.max(1, Math.ceil(factor * minR ** 2 * rules.minHeight * 2) / 2);
+  const min = 1;
   // A common, increasing scale coordinate makes both width and height monotone.
   const reference = factor * maxR ** 2 * rules.maxHeight;
   const minimum = factor * minR ** 2 * rules.minHeight;
   const exponent =
     Math.log(rules.maxHeight / rules.minHeight) /
     Math.log(reference / minimum);
-  // Three tiers can use a wider board. Keep the existing weight-to-size curve.
-  const capacity = d.tiers === 3 ? reference * 1.13 ** (2 / (1 - exponent)) : reference;
-  const max = Math.min(rules.maxWeight, Math.floor(capacity * 2) / 2);
+  const max = rules.maxWeight;
   const target = Math.max(min, Math.min(max, d.requested));
-  const h = rules.minHeight * (target / minimum) ** exponent;
-  const r = Math.sqrt(target / (factor * h));
-  const weight = r * r * factor * h;
+  // Preserve usable ledges on lighter stacked cakes by making the tiers shorter.
+  const profileHeight = rules.minHeight * (target / minimum) ** exponent;
+  const profileRadius = Math.sqrt(target / (factor * profileHeight));
+  const r = d.tiers > 1 ? Math.max(minR, profileRadius) : profileRadius;
+  const h = target / (r ** 2 * factor);
   const grams = d.items.reduce((n, p) => n + rules.grams[p.id], d.drizzle ? rules.grams[11] : 0);
   const dimensions = ratios.map((k) => ({
     radius: (r * k) / 10,
@@ -126,9 +126,11 @@ function calculate(d) {
     min,
     max,
     dimensions,
-    weight: +weight.toFixed(2),
+    weight:target,
     servings: Math.floor((target * 1000) / rules.portion),
     side: Math.ceil(r * Math.max(f.width, f.depth) + rules.boardGap),
+    platterRadius:Math.max(1.65+.055*Math.max(0,target-3),
+      (r*f.outerRadius+rules.boardGap/2)/10),
     clearance: Math.ceil(
       h * d.tiers + Math.max(rules.headroom, ...d.items.map((p) => (heights[p.id - 12] ?? 0) * 10 + 2)),
     ),

@@ -21,8 +21,8 @@ test('every supported half-kilo step preserves or increases every tier dimension
           const d = initial();
           apply(d, { shape, tiers, base, recipe });
           const { min, max } = d.info;
-          assert.ok(min >= 1 && min <= max && max <= rules.maxWeight);
-          if(shape===0&&tiers===3)assert.equal(max,8);
+          assert.equal(min,1);
+          assert.equal(max,rules.maxWeight);
           let previous;
           for (let weight = min; weight <= max; weight += 0.5) {
             apply(d, { weight });
@@ -33,13 +33,15 @@ test('every supported half-kilo step preserves or increases every tier dimension
               for (const [i, tier] of d.info.dimensions.entries()) {
                 for (const key of ['width', 'depth', 'radius', 'height']) {
                   assert.ok(
-                    tier[key] >= previous.dimensions[i][key],
+                    tier[key]+1e-10 >= previous.dimensions[i][key],
                     JSON.stringify({ shape, tiers, base, recipe, weight, i, key }),
                   );
                 }
               }
               assert.ok(d.info.price > previous.price);
               assert.ok(d.info.side >= previous.side && d.info.clearance >= previous.clearance);
+              assert.ok(d.info.platterRadius >= previous.platterRadius);
+              if(weight>3)assert.ok(d.info.platterRadius>1.65);
             }
             previous = d.info;
           }
@@ -53,8 +55,8 @@ test('three-tier recipe detour retains original intent and reverses the price, e
   const original = d.info.price;
   apply(d, { recipe: 5 });
   assert.equal(d.requested, 3);
-  assert.equal(d.weight, 3.5);
-  assert.ok(d.info.price > original);
+  assert.equal(d.weight, 3);
+  assert.equal(d.info.price, original+3*60000);
   const reloaded = restore(encode(d));
   apply(reloaded, { recipe: 0 });
   assert.equal(encode(reloaded), before);

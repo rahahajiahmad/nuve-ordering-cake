@@ -11,6 +11,20 @@ import {diameters} from './party.js';
 import {distribute} from './filling.js';
 
 const reload=d=>initial(new URLSearchParams({design:encode(d)}));
+test('each tier of a one-kilo stacked cake has its own usable surface',()=>{
+  for(const shape of [0,1,2,3]){
+    const d=initial();
+    change(d,{shape,tiers:3,weight:1,autoDensity:true});
+    for(const target of [0,1,2]){
+      const previous=d.items.slice();
+      const items=fillSurface(d,1,target);
+      assert.ok(items.length>previous.length);
+      assert.ok(items.slice(previous.length).every(p=>p.tier===target));
+      change(d,{items});
+      assert.deepEqual(d.items.slice(0,previous.length),previous);
+    }
+  }
+});
 test('narrowing shared placements preserves explicitly placed decorations',()=>{
   const d=initial();
   change(d,{tiers:3,weight:5,items:[{id:1},{id:1},{id:1},{id:2,target:1},{id:12}]});

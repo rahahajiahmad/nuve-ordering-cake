@@ -24,6 +24,11 @@ try{
   const d=initial();change(d,{shape:2,tiers:3,weight:2,finishes:[2,5,2],colors:[5,3,'#d9baff'],borderColors:[0,2,0],pipes:[[0,1,0,0],[0,3,0,0],[6,0,0,0]]});
   await p.goto(url+'&step=2&design='+encodeURIComponent(encode(d)));
   await el('scope').selectOption('2');
+  await el('finish-scope').selectOption('0');
+  await el('finish1').click();
+  assert.deepEqual(state().finishes,[1,5,2]);
+  assert.equal(await el('scope').inputValue(),'2');
+  await el('finish-scope').selectOption('1');
   await el('position2').click();
   const wall=await el('border6').locator('img').getAttribute('src');
   await el('position0').click();

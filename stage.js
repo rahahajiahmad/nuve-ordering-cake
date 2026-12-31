@@ -45,7 +45,8 @@ export function createStage(renderer, scene, design, onPin, onTier) {
   const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 60);
   const stand = createStand();
   stand.add(plateDetails());
-  stand.getObjectByName('turntable').children.at(-1).receiveShadow = true;
+  const turntable=stand.getObjectByName('turntable');
+  turntable.children.at(-1).receiveShadow = true;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let desk,
     model,
@@ -246,6 +247,8 @@ export function createStage(renderer, scene, design, onPin, onTier) {
     } else {
       windowLight.intensity = 6.4;
       if (desk) scene.remove(desk);
+      const platterScale=design.info.platterRadius/1.65;
+      turntable.scale.set(platterScale,1,platterScale);
       scene.add(stand);
       model.position.y = 0.829;
     }
@@ -255,7 +258,7 @@ export function createStage(renderer, scene, design, onPin, onTier) {
     const tall = page!==1&&design.items.some((item) => item.id >= 12);
     const maxY = step === 4 ? new THREE.Box3().setFromObject(model).max.y : top + (tall ? 1 : 0.29);
     const span = tiers[page===1?active:0].radius;
-    const framed = step === 0 ? 3.59 : Math.max(2.25, span * 2.62);
+    const framed = step === 0 ? design.info.platterRadius*3.59/1.65 : Math.max(2.25, span * 2.62);
     const baseFrame = { span, top, count: tiers.length };
     model.userData.frame = baseFrame;
     const before = same && page === 0 && old?.userData.frame;

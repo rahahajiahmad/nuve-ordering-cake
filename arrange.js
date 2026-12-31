@@ -34,7 +34,8 @@ export const footprints = [0, 1, 2, 3].map((shape) => {
       ((Math.round(left + advance * fraction * points.length) % points.length) + points.length) %
         points.length
     ];
-  return { area, width: span('x'), depth: span('z'), signed, distance: (x,z) => Math.max(0,signed(x,z)), along };
+  const outerRadius=Math.max(...points.map(p=>Math.hypot(p.x,p.z)));
+  return { area, width: span('x'), depth: span('z'), outerRadius, signed, distance: (x,z) => Math.max(0,signed(x,z)), along };
 });
 const grids = new Map();
 function grid(shape) {

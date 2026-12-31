@@ -84,6 +84,7 @@ export function openStudio(renderer, scene, query) {
   let page = /^[0-4]$/.test(query.get('step')) ? +query.get('step') : 0;
   let shared=true,position=0,active = 0,
     flavorTier = -1,
+    finishTier = -1,
     pipeTier = -1,
     group = 0,
     checkout = 'edit',
@@ -501,7 +502,8 @@ export function openStudio(renderer, scene, query) {
     const wrap = add(parent, 'div', 'studio-quantity');
     const less = button(wrap, '', key + '-less', () => set(-1), { disabled: value <= min });
     toolIcon(less,'minus','کاهش ' + label);
-    const output=add(wrap,'output','',fa(grams?value*grams:value));
+    const output=add(wrap,'output');
+    add(output,'span','quantity-value',fa(grams?value*grams:value));
     output.setAttribute('aria-label',label);
     if(grams){
       add(output,'span','quantity-unit',' گرم');
@@ -650,9 +652,9 @@ export function openStudio(renderer, scene, query) {
     tierChoice();
     const coatingTiers=d.info.dimensions.map((_,i)=>i).filter(inScope);
     const coated = coatingTiers.every(i => hasCoating(d, i));
-    function choose(k, value) {
-      const coatingMask = coatingTiers.reduce((mask, i) => mask | (1 << i), d.coatingMask);
-      return mutate({ [k]:d[k].map((v,i)=>inScope(i)?value:v), coatingMask });
+    function choose(k, value, tiers=coatingTiers) {
+      const coatingMask = tiers.reduce((mask, i) => mask | (1 << i), d.coatingMask);
+      return mutate({ [k]:d[k].map((v,i)=>tiers.includes(i)?value:v), coatingMask });
     }
 
     function palette(title,key,values,tint,tier,apply){
@@ -676,17 +678,26 @@ export function openStudio(renderer, scene, query) {
       b.setAttribute('aria-label','رنگ خودت');b.title='رنگ خودت';add(b,'span','','رنگ خودت');
     }
     palette('رنگ خامه','swatch',coatingTiers.map(i=>d.colors[i]),'body',shared?null:active,v=>choose('colors',v));
-    const finish = coated && coatingTiers.every(i => d.finishes[i] === d.finishes[active]) ? d.finishes[active] : -1;
-    tiles(section('پوشش', '', 'finish'), finishes, finish, 'finish', i => {
-      if (!choose('finishes', i)) return;
+    finishTier=Math.min(finishTier,d.tiers-1);
+    const finishScope=d.info.dimensions.map((_,i)=>i).filter(i=>finishTier<0||i===finishTier);
+    const finishSource=finishScope[0];
+    const finish = finishScope.every(i=>hasCoating(d,i)&&d.finishes[i]===d.finishes[finishSource])
+      ? d.finishes[finishSource] : -1;
+    const finishSection=section('پوشش', '', 'finish');
+    if(d.tiers>1)placementSelect(finishSection,'finish-scope','طبقات پوشش',finishTier,tier=>{
+      finishTier=tier;
+      refresh(true);
+    });
+    tiles(finishSection, finishes, finish, 'finish', i => {
+      if (!choose('finishes', i, finishScope)) return;
       if (i === 5) revealSection('glaze');
       else if (!revealedPiping) {
         revealedPiping = true;
         revealSection('piping');
       }
-    }, 'studio-finishes');
-    const finishTiers=coatingTiers.filter(i=>d.finishes[i]===5);
-    if(finishTiers.length)palette('رنگ روکش چکه‌ای','glaze',finishTiers.map(i=>d.borderColors[i]),'glaze',shared?null:active,v=>{
+    }, 'studio-finishes',[],finishSource);
+    const finishTiers=finishScope.filter(i=>d.finishes[i]===5);
+    if(finishTiers.length)palette('رنگ روکش چکه‌ای','glaze',finishTiers.map(i=>d.borderColors[i]),'glaze',finishTier<0?null:finishTier,v=>{
       // Snapshot legacy piping colors before changing the glaze fallback.
       const pipeColors=d.pipeColors.map((row,i)=>finishTiers.includes(i)?row.map(c=>c??d.borderColors[i]):row);
       mutate({pipeColors,borderColors:d.borderColors.map((c,i)=>finishTiers.includes(i)?v:c)});
