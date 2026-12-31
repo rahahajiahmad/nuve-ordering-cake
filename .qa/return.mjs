@@ -22,9 +22,9 @@ try{for(const width of [390,1366]){
  assert.ok(lower.equals(await canvas.screenshot()),'camera must stop at the lower bound');
  await click('step-3');await click('step-0');const orig=data();
  await click('tier0');const one=data();assert.equal(JSON.parse(one.slice(3))[1],1);
- await click('undo');assert.equal(data(),orig);await click('redo');assert.equal(data(),one);
+ await click('tools-menu');await click('undo');assert.equal(data(),orig);await click('redo');assert.equal(data(),one);
  await click('undo');await click('step-4');await click('box1');
- assert.match(await p.locator('[data-control=box1]').innerText(),/۱۱۵,۰۰۰/);
+ assert.match(await p.locator('.studio-group-head small').innerText(),/۱۱۵,۰۰۰/);
  await p.screenshot({path:'review/boxes-'+width+'.png'});
  await click('lid');await p.waitForTimeout(400);await p.screenshot({path:'review/open-'+width+'.png'});
  await click('lid');await click('next');await click('back');await click('next');await click('next');

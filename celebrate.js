@@ -10,6 +10,7 @@ export function soundToggle(button,header){
  },{cls:'audio-toggle',selected:false});
  b.setAttribute('aria-label','صدای قنادی');b.title='صدای قنادی';
  b.innerHTML='<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9H7L12 5V19L7 15H3Z"/><path class="off" d="M16 10l5 5m0-5-5 5"/><path class="on" d="M16 9q3 3 0 6m3-9q6 6 0 12"/></svg>';
+ return b;
 }
 export function fx(kind){
  if(!context)return;

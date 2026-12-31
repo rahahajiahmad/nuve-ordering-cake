@@ -480,7 +480,8 @@ export function createStage(renderer, scene, design, onPin, onTier) {
       const bounds = new THREE.Box3().setFromObject(obj);
       const center = bounds.getCenter(new THREE.Vector3());
       const size = bounds.getSize(new THREE.Vector3());
-      const r = Math.max(size.x, size.z, size.y) * 0.58;
+      const framing = key.startsWith('topper') ? 0.53 : 0.58;
+      const r = Math.max(size.x, size.z, size.y) * framing;
       const cam = new THREE.OrthographicCamera(-r * 1.18, r * 1.18, r, -r, 0.01, 40);
       cam.position.set(1, key.startsWith('shape') ? 16 : /^(base|cream|pattern)/.test(key)?10:5, 9).add(center);
       cam.lookAt(center);

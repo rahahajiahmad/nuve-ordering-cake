@@ -13,11 +13,11 @@ try{
   await p.goto(url);
   const weight=await el('weight-more').boundingBox();
   const footer=await el('next').boundingBox();
+  await p.screenshot({path:'review/mobile-fix-size-'+width+'.png'});
   assert.ok(weight && weight.y+weight.height<footer.y);
   const visible=await el('weight-more').evaluate(e=>{const r=e.getBoundingClientRect();return e.contains(document.elementFromPoint(r.x+r.width/2,r.bottom-2))});
-  assert.ok(visible,'Weight control clipped');
+  assert.ok(visible,'Weight control clipped: '+JSON.stringify({weight,footer}));
   assert.ok(weight.height>=44);
-  await p.screenshot({path:'review/mobile-fix-size-'+width+'.png'});
   const d=initial();change(d,{shape:2,tiers:3,weight:2,finishes:[2,5,2],colors:[5,3,'#d9baff'],borderColors:[0,2,0],pipes:[[0,1,0,0],[0,3,0,0],[6,0,0,0]]});
   await p.goto(url+'&step=2&design='+encodeURIComponent(encode(d)));
   await el('scope').selectOption('2');

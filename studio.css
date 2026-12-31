@@ -510,13 +510,12 @@ body.studio {
 @media (min-width: 768px) {
   body.studio {
     --side-padding: clamp(17px, 2.2vw, 36px);
-    direction: ltr;
-    grid-template-columns: minmax(0, 1fr) clamp(365px, 44vw, 610px);
+    grid-template-columns: clamp(365px, 44vw, 610px) minmax(0, 1fr);
+    grid-template-areas: "header header" "panel preview";
     grid-template-rows: auto minmax(0, 1fr);
   }
   .studio-header {
-    direction: rtl;
-    grid-column: 1 / -1;
+    grid-area: header;
     padding-block: 14px;
   }
   .studio-logo {
@@ -527,7 +526,7 @@ body.studio {
     font-size: 13px;
   }
   .studio-preview {
-    direction: rtl;
+    grid-area: preview;
   }
   .studio-preview-note {
     inset-inline-start: auto;
@@ -536,8 +535,9 @@ body.studio {
     font-size: 12px;
   }
   .studio-panel {
+    grid-area: panel;
     border: 0;
-    border-left: 1px solid var(--line);
+    border-inline-end: 1px solid var(--line);
   }
   .studio-steps {
     padding-top: 10px;
@@ -1317,16 +1317,18 @@ body.studio {
 @media (max-height: 510px) and (orientation: landscape) {
   body.studio {
     display: grid;
-    direction: ltr;
-    grid-template-columns: minmax(0, 1fr) 52%;
+    grid-template-columns: 52% minmax(0, 1fr);
+    grid-template-areas: "header header" "panel preview";
     grid-template-rows: auto minmax(0, 1fr);
   }
   .studio-header {
-    grid-column: 1/-1;
-    direction: rtl;
+    grid-area: header;
+  }
+  .studio-preview {
+    grid-area: preview;
   }
   .studio-panel {
-    direction: rtl;
+    grid-area: panel;
   }
   .studio .studio-step {
     min-width: 0;
@@ -1553,7 +1555,7 @@ body.studio {
 .studio .studio-choices button:not([aria-pressed=true]){color:var(--ink)}
 .studio .studio-decoration .studio-drizzle{min-height:44px}
 @media(min-width:768px) and (max-width:1000px){
- body.studio{--side-padding:15px;grid-template-columns:minmax(0,1fr) clamp(365px,45vw,440px)}
+ body.studio{--side-padding:15px;grid-template-columns:clamp(365px,45vw,440px) minmax(0,1fr)}
  .studio .studio-step-index{display:none}
  .studio .studio-panel .studio-steps{gap:1px}
  .studio .studio-options{padding-top:16px}

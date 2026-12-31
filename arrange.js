@@ -232,6 +232,24 @@ export function layout(d, previous = []) {
   return out;
 }
 
+// Fill vacant spots in one pass. Adding pieces only shrinks the available space.
+export function fillSurface(d,id,target){
+  const items=d.items.slice();
+  for(let tier=0;tier<d.tiers;tier++){
+    if(target!=null&&tier!==target)continue;
+    const shelf=surface(d,tier);
+    const row=items.filter(p=>p.tier===tier);
+    for(const {x,z} of shelf.samples()){
+      const piece=onSurface(shelf,{id,target,x:x*shelf.r,z:z*shelf.r},tier,row);
+      if(piece){
+        row.push(piece);
+        items.push(piece);
+      }
+    }
+  }
+  return items;
+}
+
 // Fit the ring only after counts are known. Preserve pins, picks and other tiers.
 export function spaceRing(d,items,onlyTier){
   if(d.pattern!==1)return items;

@@ -21,7 +21,8 @@ test('every supported half-kilo step preserves or increases every tier dimension
           const d = initial();
           apply(d, { shape, tiers, base, recipe });
           const { min, max } = d.info;
-          assert.ok(min >= 1 && min <= max && max <= 6);
+          assert.ok(min >= 1 && min <= max && max <= rules.maxWeight);
+          if(shape===0&&tiers===3)assert.equal(max,8);
           let previous;
           for (let weight = min; weight <= max; weight += 0.5) {
             apply(d, { weight });

@@ -46,7 +46,7 @@ export function lines(d) {
       [
         taste(d.flavors[i]), colorName(d.colors[i]),
         finishes[d.finishes[i]],
-        d.pipes[i].map((id,j)=>id?['بالا','پایین','دیواره','اتصال'][j]+' '+borders[id]+' '+colorName(d.borderColors[i]):'').filter(Boolean).join('، '),
+        d.pipes[i].map((id,j)=>id?['بالا','پایین','دیواره','اتصال'][j]+' '+borders[id]+' '+colorName(d.pipeColors[i][j]??d.borderColors[i]):'').filter(Boolean).join('، '),
         dims(t, d.shape),
       ].join('، '),
       2,

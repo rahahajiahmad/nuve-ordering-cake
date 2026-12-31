@@ -18,7 +18,8 @@ export function decorationPatch(d,id,target,delta=0){
  if(target!=null)items=items.map(p=>p.id===id&&p.tier===target?{...p,target}:p);
  const fixedCounts=d.fixedCounts.filter(n=>n!==id);
  if((delta||target!=null)&&items.some(p=>p.id===id))fixedCounts.push(id);
- return {items,fixedCounts,autoDensity:true,boost:-1,rebalance:!delta&&target==null,spaceTier:target??'all'};
+ return {items,fixedCounts,autoDensity:true,boost:-1,rebalance:!delta&&target==null,spaceTier:target??'all',
+   fitAddition:delta>0?{target}:undefined};
 }
 // Shelf area excludes the silhouette of the tier above it.
 function shelfArea(d,tier){
@@ -55,20 +56,40 @@ export function relocateDecorations(d,scope){
 export const presets=[
  ['کلاسیک',0,[1,6,5]],['باغ توت',0,[0,2,3]],['پسته و وانیل',0,[7,9]],['کارامل و بیسکویت',4,[8,6,5]]
 ];
-export function serviceRows(d,rules){
- const rows=[],tiers=rules.ratios[d.tiers-1],mass=tiers.reduce((s,r)=>s+r*r,0);
- for(const [title,cost,check] of [
+const flavorFees = [
    ['اسفنج پسته‌ای',80000,f=>f.base===3],
    ['کرم ویژه',60000,f=>f.cream>0],
    ['ترکیب ویژه مواد میانی',70000,f=>f.mix.length>2]
- ]){
-   const share=tiers.reduce((s,r,i)=>s+(check(d.flavors[i])?r*r:0),0);
-   if(share)rows.push([title,Math.round(d.weight*cost*share/mass)]);
+];
+export function flavorSurcharge(d,rules,category,scope=null){
+ const [,cost,check]=flavorFees[category];
+ const tiers=rules.ratios[d.tiers-1];
+ const mass=tiers.reduce((s,r)=>s+r*r,0);
+ const share=tiers.reduce((s,r,i)=>s+((scope==null||i===scope)&&check(d.flavors[i])?r*r:0),0);
+ return Math.round(d.weight*cost*share/mass);
+}
+export function pipingSurcharge(d){
+ return d.pipes.slice(0,d.tiers).some(p=>p.includes(5)||p.filter(Boolean).length>=3)?120000:0;
+}
+export function decorationFees(d){
+ return {
+   edible:d.items.some(p=>edible(p.id))||d.drizzle?[0,90000,180000][d.density]:0,
+   party:d.items.some(p=>!edible(p.id)&&p.id!==16)?45000:0,
+   numeral:d.items.some(p=>p.id===16)?65000:0
+ };
+}
+export function serviceRows(d,rules){
+ const rows=[];
+ for(const [i,[title]] of flavorFees.entries()){
+   const amount=flavorSurcharge(d,rules,i);
+   if(amount)rows.push([title,amount]);
  }
- if(d.pipes.slice(0,d.tiers).some(p=>p.includes(5)||p.filter(Boolean).length>=3))rows.push(['خامه‌کاری ویژه',120000]);
- if((d.items.some(p=>edible(p.id))||d.drizzle)&&d.density)rows.push(['تزئین '+levels[d.density],[0,90000,180000][d.density]]);
- if(d.items.some(p=>!edible(p.id)&&p.id!==16))rows.push(['بسته جشن',45000]);
- if(d.items.some(p=>p.id===16))rows.push(['شمع عددی',65000]);
+ const piping=pipingSurcharge(d);
+ if(piping)rows.push(['خامه‌کاری ویژه',piping]);
+ const fees=decorationFees(d);
+ if(fees.edible)rows.push(['تزئین '+levels[d.density],fees.edible]);
+ if(fees.party)rows.push(['بسته جشن',fees.party]);
+ if(fees.numeral)rows.push(['شمع عددی',fees.numeral]);
  return rows;
 }
 // Allocate a shared area budget, reserve hand-placed pieces and one of each selection.

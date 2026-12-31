@@ -31,7 +31,7 @@ export const hasCoating = (d, i) => Boolean(
 );
 export const fitsMix=a=>Array.isArray(a)&&a.length<=4&&a.filter(n=>n<5).length<=3&&a.filter(n=>n>=5).length<=3;
 export const finishes = ['صاف', 'بافت کاردکی','موج‌دار','شیار عمودی','نیمه‌پوشیده','روکش چکه‌ای'],
-  borders = ['لبه ساده', 'صدفی','گل رز','مرواریدی','چین‌دار','ریسه خامه‌ای','بافت طنابی','شکوفه'],
+  borders = ['ساده', 'صدفی','گل رز','مرواریدی','چین‌دار','ریسه‌ای','بافت طنابی','شکوفه'],
   boxes = ['پنجره‌دار', 'هدیه شفاف'];
 export const names = [
   'توت‌فرنگی',
@@ -62,6 +62,7 @@ export const rules = {
   maxRadius: [14.5, 13.25, 15, 13.5],
   minHeight: 6.5,
   maxHeight: 11,
+  maxWeight: 8,
   portion: 125,
   boardGap: 4,
   headroom: 6,
@@ -98,13 +99,17 @@ function calculate(d) {
       ratios.reduce((s, k) => s + k * k, 0)) /
     1000;
   const min = Math.max(1, Math.ceil(factor * minR ** 2 * rules.minHeight * 2) / 2);
-  const max = Math.min(6, Math.floor(factor * maxR ** 2 * rules.maxHeight * 2) / 2);
-  const target = Math.max(min, Math.min(max, d.requested));
   // A common, increasing scale coordinate makes both width and height monotone.
+  const reference = factor * maxR ** 2 * rules.maxHeight;
+  const minimum = factor * minR ** 2 * rules.minHeight;
   const exponent =
     Math.log(rules.maxHeight / rules.minHeight) /
-    Math.log(((maxR / minR) ** 2 * rules.maxHeight) / rules.minHeight);
-  const h = rules.minHeight * (target / (factor * minR ** 2 * rules.minHeight)) ** exponent;
+    Math.log(reference / minimum);
+  // Three tiers can use a wider board. Keep the existing weight-to-size curve.
+  const capacity = d.tiers === 3 ? reference * 1.13 ** (2 / (1 - exponent)) : reference;
+  const max = Math.min(rules.maxWeight, Math.floor(capacity * 2) / 2);
+  const target = Math.max(min, Math.min(max, d.requested));
+  const h = rules.minHeight * (target / minimum) ** exponent;
   const r = Math.sqrt(target / (factor * h));
   const weight = r * r * factor * h;
   const grams = d.items.reduce((n, p) => n + rules.grams[p.id], d.drizzle ? rules.grams[11] : 0);
@@ -130,20 +135,27 @@ function calculate(d) {
   };
 }
 const range = (n, max, min = 0) => Number.isInteger(n) && n >= min && n <= max;
+const validColor = c => range(c,colors.length-1)||typeof c==='string'&&/^#[0-9a-f]{6}$/i.test(c);
+const maxItems = 1600;
+export const noDecorationSpace = 'روی کیک جای خالی نیست. برای افزودن، یک یا چند تزیین را کم کن.';
 function valid(d) {
   return (
-    range(d.requested * 2, 12, 2) &&
+    range(d.requested * 2, rules.maxWeight * 2, 2) &&
     range(d.pattern, 4) &&
     Array.isArray(d.fixedCounts)&&d.fixedCounts.length<=10&&d.fixedCounts.every(id=>range(id,10)&&edible(id))&&
     Array.isArray(d.pipeColors) && d.pipeColors.length===3 &&
-    d.pipeColors.every(row=>Array.isArray(row)&&row.length===4&&row.every(c=>c===null||range(c,colors.length-1)||typeof c==='string'&&/^#[0-9a-f]{6}$/i.test(c))) &&
+    d.pipeColors.every(row=>Array.isArray(row)&&row.length===4&&row.every(c=>c===null||validColor(c))) &&
+    Array.isArray(d.pipePalette) && d.pipePalette.length===3 &&
+    d.pipePalette.every(row=>Array.isArray(row)&&row.length===4&&row.every(entry=>
+      entry && typeof entry==='object' && !Array.isArray(entry) &&
+      Object.entries(entry).every(([style,color])=>/^[1-7]$/.test(style)&&validColor(color)))) &&
     range(d.decorScope,2,-1) && Array.isArray(d.pipeScopes) && d.pipeScopes.length===4 && d.pipeScopes.every(n=>range(n,2,-1)) && range(d.density,2) && range(d.boost,10,-1) && d.items?.filter?.(p=>p?.id===12||p?.id===13)?.length<=12 &&
     range(d.digit, 99) && range(d.shuffle, 65535) &&
     typeof d.inscription === 'string' &&
     d.inscription.length <= 18 &&
     range(d.shape, 3) &&
     range(d.tiers, 3, 1) &&
-    range(d.weight * 2, 12, 2) &&
+    range(d.weight * 2, rules.maxWeight * 2, 2) &&
     range(d.base, 1) &&
     range(d.recipe, 5) &&
     range(d.box, 1) &&
@@ -155,13 +167,13 @@ function valid(d) {
     Array.isArray(d.pipes) && d.pipes.length===3 && d.pipes.every(a=>Array.isArray(a)&&a.length===4&&a.every(i=>range(i,7))) &&
     Array.isArray(d.flavors) && d.flavors.length===3 && d.flavors.every(f=>f&&range(f.base,3)&&range(f.cream,4,-1)&&fitsMix(f.mix)&&new Set(f.mix).size===f.mix.length&&f.mix.every(i=>range(i,9))) &&
     Array.isArray(d.items) &&
-    d.items.length <= 3*maxima.reduce((a, b) => a + b, 0) &&
+    d.items.length <= maxItems &&
     d.items.every((p) => p && p.id !== 11 && range(p.id, names.length - 1)) &&
-    maxima.every((max, id) => d.items.filter((p) => p.id === id).length <= max*(edible(id)?3:1))
+    maxima.every((max, id) => edible(id)||d.items.filter((p) => p.id === id).length <= max)
   );
 }
 export function change(d, patch) {
-  const { add, remove, target, rebalance, spaceTier, ...values } = patch;
+  const { add, remove, target, rebalance, spaceTier, fitAddition, ...values } = patch;
   const next = { ...d, ...values, items: [...(values.items ?? d.items)] };
   if(values.borders && !values.pipes && Array.isArray(values.borders))next.pipes=values.borders.map(n=>[n,0,0,0]);
   if(values.pipes && Array.isArray(values.pipes))next.borders=values.pipes.map(p=>p?.[0]);
@@ -180,20 +192,10 @@ export function change(d, patch) {
     next.items.splice(i, 1);
   }
   if (Array.isArray(next.items)&&next.items.filter(p=>p?.id===12||p?.id===13).length>12)return 'حداکثر ۱۲ شمع معمولی جا می‌گیرد.';
+  if (fitAddition&&next.items.length>maxItems) return noDecorationSpace;
   if (!valid(next)) return 'این ترکیب پشتیبانی نمی‌شود.';
   const info = calculate(next);
   next.info = info;
-  if(d.info && next.tiers<d.tiers){
-    next.pipeScopes=next.pipeScopes.map((scope,j)=>{
-      if(scope<next.tiers)return scope;
-      const style=next.pipes[scope][j];
-      const color=next.pipeColors[scope][j]??next.borderColors[scope];
-      next.pipeColors=next.pipeColors.map((row,i)=>row.map((value,k)=>i===next.tiers-1&&k===j?color:value));
-      next.pipes=next.pipes.map((row,i)=>row.map((value,k)=>k===j?(i===next.tiers-1&&(j!==3||i>0)?style:0):value));
-      next.borders=next.pipes.map(row=>row[0]);
-      return j===3&&next.tiers===1?-1:next.tiers-1;
-    });
-  }
   if(next.decorScope>=next.tiers)next.decorScope=next.tiers-1;
   const adjusted = next.weight !== info.target;
   next.weight = info.target;
@@ -205,7 +207,7 @@ export function change(d, patch) {
   const candidates = changed ? next.items.map(p=>{
     if(p.pinned&&p.tier<next.tiers)return p;
     const tier=p.target??(next.fixedCounts.includes(p.id)?p.tier:undefined);
-    return {id:p.id,target:edible(p.id)&&next.decorScope>=0?next.decorScope:tier<next.tiers?tier:undefined};
+    return {id:p.id,target:tier<next.tiers?tier:tier!=null?next.tiers-1:undefined};
   }) : next.items;
   const resizeForAccessory = next.autoDensity && (add !== undefined || remove !== undefined) && !edible(add ?? remove);
   const shrinking=d.info && next.tiers<d.tiers;
@@ -213,6 +215,11 @@ export function change(d, patch) {
     (values.density!==undefined&&d.info&&values.density!==d.density&&!values.info)||
     (changed&&d.autoDensity&&next.pattern===d.pattern&&next.shuffle===d.shuffle);
   let items=redistribute?balance(next,candidates,maxima):layout(next,candidates);
+  if(!items && fitAddition){
+    const {target}=fitAddition;
+    items=layout(next,candidates.map(p=>edible(p.id)&&!p.pinned&&(target==null||p.tier===target)
+      ? {id:p.id,target:target??p.target??p.tier} : p));
+  }
   if(!items && shrinking){
     // Reserve manual placements, one of each kind, then repeats as space permits.
     const kinds=new Set(), first=[], repeats=[];
@@ -222,11 +229,11 @@ export function change(d, patch) {
     }
     items=[];
     for(const p of [...first,...repeats]){
-      const target=edible(p.id)&&next.decorScope>=0?next.decorScope:undefined;
+      const target=p.target;
       items=layout(next,[...items,p])??layout(next,[...items,{id:p.id,target}])??items;
     }
   }
-  if (!items) return 'روی کیک جا نیست. تزئینات را کمتر کنید یا وزن بیشتری انتخاب کنید.';
+  if (!items) return noDecorationSpace;
   if(redistribute || changed || spaceTier!=null){
     items=spaceRing(next,items,Number.isInteger(spaceTier)?spaceTier:undefined);
   }
@@ -261,6 +268,7 @@ export function encode({
   inscription,
   digit, flavors, pipes, shuffle, density, boost, autoDensity, fixedCounts, decorScope, pipeScopes, pipeColors,
   coatingMask = 0,
+  pipePalette,
 }) {
   return (
     'v3.' +
@@ -282,6 +290,7 @@ export function encode({
       inscription,
       digit, flavors, pipes, shuffle, density, boost, autoDensity, fixedCounts, decorScope, pipeScopes, pipeColors,
       coatingMask,
+      ...(pipePalette?.some(row=>row.some(entry=>Object.keys(entry).length))?[pipePalette]:[]),
     ])
   );
 }
@@ -300,6 +309,7 @@ export function initial(query = new URLSearchParams()) {
     pipes:Array.from({length:3},()=>[0,0,0,0]),
     borderColors: [0, 0, 0],
     pipeColors: Array.from({length:3},()=>Array(4).fill(null)),
+    pipePalette: Array.from({length:3},()=>Array.from({length:4},()=>({}))),
     inscription: '',
     digit: 1,
     finishes: [0, 0, 0],
@@ -333,8 +343,9 @@ export function initial(query = new URLSearchParams()) {
           inscription = '',
           digit = 1, flavors, pipes, shuffle=0,density=1,boost=-1,autoDensity=false,fixedCounts=[],decorScope=-1,pipeScopes=[-1,-1,-1,-1],pipeColors=d.pipeColors,
           coatingMask = 0,
+          pipePalette = d.pipePalette,
         ] = JSON.parse(saved.slice(3));
-        if(typeof autoDensity!=='boolean'||!Array.isArray(list)||list.length>3*maxima.reduce((sum,n)=>sum+n,0)||
+        if(typeof autoDensity!=='boolean'||!Array.isArray(list)||list.length>maxItems||
           list.some(p=>!Array.isArray(p)||!Number.isFinite(p[1])||!Number.isFinite(p[2])||
             [p[3],p[4]].some(t=>t!=null&&!range(t,tiers-1))))throw new Error('invalid decoration');
         patch = {
@@ -350,6 +361,7 @@ export function initial(query = new URLSearchParams()) {
           recipe,
           colors,
           coatingMask,
+          pipePalette,
           finishes,
           borders,
           ...(flavors?{flavors}:{}), ...(pipes?{pipes}:{}),

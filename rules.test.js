@@ -30,7 +30,7 @@ test('dimensions, half-kg steps, recipe densities, clear box and supported weigh
     { tiers: 0 },
     { tiers: 4 },
     { weight: 1.2 },
-    { weight: 6.5 },
+    { weight: 8.5 },
     { base: 2 },
     { recipe: 6 },
     { box: 2 },

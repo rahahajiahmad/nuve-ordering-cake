@@ -10,7 +10,7 @@ try{for(const width of process.argv.slice(2).map(Number)){
  const el=k=>p.locator('[data-control="'+k+'"]'),click=k=>el(k).click();
  const shot=async(n,t=750)=>{await p.waitForTimeout(t);await p.screenshot({path:'review/show-'+width+'-'+n+'.png'});console.log(width,n);assert.deepEqual(errors,[])};
  await p.goto('http://127.0.0.1:4180/?demo=studio');
- await shot('start',1480);await click('audio');await click('next');await click('recipes');await click('recipe1');await shot('taste',2000);
+ await shot('start',1480);await click('tools-menu');await click('audio');await click('tools-menu');await click('next');await click('recipes');await click('recipe1');await shot('taste',2000);
  await click('next');await p.waitForTimeout(1200);await click('swatch5');await click('finish5');await click('border2');await click('edge0');await shot('rose',1200);await click('view');await shot('rose-top');
  const r=await p.locator('canvas.stage').boundingBox();
  const x=r.x+r.width*.5;await p.mouse.move(x,r.y+14);await p.mouse.down();await p.mouse.move(x,r.y+r.height-20,{steps:4});await p.mouse.up();

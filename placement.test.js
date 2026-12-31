@@ -1,12 +1,69 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {change,initial,encode} from './product.js';
+import {change,initial,encode,noDecorationSpace} from './product.js';
+import {pipingPatch} from './choices.js';
 import {decorationPatch,decorationLimit,relocateDecorations} from './service.js';
-import {footprints} from './arrange.js';
+import {footprints,fillSurface} from './arrange.js';
 import {diameters} from './party.js';
 import {distribute} from './filling.js';
 
 const reload=d=>initial(new URLSearchParams({design:encode(d)}));
+test('fill uses the exposed surface and switching scope preserves each tier',()=>{
+  for(const shape of [0,1,2,3]){
+    const d=initial();
+    change(d,{shape,tiers:3,weight:5,autoDensity:true});
+    const lower=fillSurface(d,6,0);
+    assert.ok(lower.length>0&&lower.every(p=>p.tier===0));
+    change(d,{items:lower,fixedCounts:[6]});
+    change(d,{decorScope:1});
+    const middle=fillSurface(d,1,1);
+    assert.ok(middle.length>lower.length);
+    change(d,{items:middle,fixedCounts:[1,6]});
+    change(d,{decorScope:-1});
+    assert.deepEqual(d.items,middle);
+    assert.equal(encode(reload(d)),encode(d));
+    const all=fillSurface(d,1);
+    assert.ok(all.some(p=>p.tier===2));
+    change(d,{items:all});
+    assert.deepEqual(fillSurface(d,1),all);
+    assert.equal(encode(reload(d)),encode(d));
+  }
+});
+test('piping colors belong to the tier, location and style across reloads',()=>{
+  let d=initial();
+  change(d,{tiers:3,weight:8});
+  change(d,pipingPatch(d,[0],0,1));
+  change(d,pipingPatch(d,[0],0,undefined,2));
+  change(d,pipingPatch(d,[1],0,5));
+  change(d,pipingPatch(d,[1],0,undefined,'#ffcc44'));
+  change(d,pipingPatch(d,[0],0,3));
+  change(d,pipingPatch(d,[0],0,undefined,4));
+  change(d,{tiers:2});
+  d=reload(d);
+  change(d,pipingPatch(d,[0],0,1));
+  assert.deepEqual(d.pipes.map(row=>row[0]),[1,5,0]);
+  assert.deepEqual(d.pipeColors.map(row=>row[0]),[2,'#ffcc44',null]);
+  change(d,pipingPatch(d,[0],0,3));
+  assert.equal(d.pipeColors[0][0],4);
+});
+test('one decoration can use the shared space and full additions leave the design intact',()=>{
+  const d=initial();
+  change(d,{weight:2.5});
+  const limit=decorationLimit(d,0,8);
+  for(let n=0;n<=limit;n++)adjust(d,0,undefined,1);
+  assert.ok(d.items.length>limit);
+  while(true){
+    const snapshot=encode(d);
+    const message=change(d,decorationPatch(d,0,undefined,1));
+    if(!message)continue;
+    assert.equal(message,noDecorationSpace);
+    assert.equal(encode(d),snapshot);
+    break;
+  }
+  adjust(d,0,undefined,-1);
+  adjust(d,0,undefined,1);
+  assert.equal(encode(reload(d)),encode(d));
+});
 test('usable surface controls counts and the chosen tier survives resizing',()=>{
   const d=initial();
   const small=decorationLimit(d,1,20);

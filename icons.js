@@ -7,6 +7,8 @@ const toolPaths = {
   check: 'M4 12 9.5 17.5 20 6.5',
   flip: 'M3 4v6h6 M3.5 10A8.5 8.5 0 1 1 4 15',
   grid: 'M3.5 3.5h6v6h-6z M14.5 3.5h6v6h-6z M3.5 14.5h6v6h-6z M14.5 14.5h6v6h-6z',
+  menu: 'M4 6h16 M4 12h16 M10 18h10',
+  layout: 'M4 4h16v16H4z M4 10h16 M10 10v10',
   undo: 'M8.5 4.5 3 10l5.5 5.5 M3 10h12a6 6 0 0 1 6 6v3.5',
   redo: 'M15.5 4.5 21 10l-5.5 5.5 M21 10H9a6 6 0 0 0-6 6v3.5',
   top: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0Z M14.5 12a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0Z',
@@ -14,7 +16,6 @@ const toolPaths = {
   plus: 'M4 12h16 M12 4v16',
   minus: 'M4 12h16',
   fit: 'M3.5 9V3.5H9 M15 3.5h5.5V9 M20.5 15v5.5H15 M9 20.5H3.5V15',
-  detail: 'M17.5 10.5a7 7 0 1 1-14 0 7 7 0 1 1 14 0Z M15.5 15.5l5 5 M8 10.5h5 M10.5 8v5',
 };
 export function toolIcon(control, name, label) {
   if (control.dataset.icon === name) return;

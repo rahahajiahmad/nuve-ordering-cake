@@ -16,11 +16,11 @@ try{
  const data=()=>new URL(p.url()).searchParams.get('design');
  const shot=async n=>{await p.waitForTimeout(250);await p.screenshot({path:'review/phase3-'+n+'.png'});console.log(n)};
  await p.goto(url+'&step=3');
- await click('add-item-0');await click('topper-count-0-less');
+ await click('add-item-0');await click('topper-count-0-more');
  const manual=data();await click('density0');await el('confirm-change').waitFor();
  assert.equal(data(),manual);await shot('after');await click('close');assert.equal(data(),manual);
  await click('density0');await click('confirm-change');assert.notEqual(data(),manual);
- await click('undo');assert.equal(data(),manual);await click('redo');
+ await click('tools-menu');await click('undo');assert.equal(data(),manual);await click('redo');
  const saved=data();await p.reload();await el('layouts').waitFor();assert.equal(data(),saved);
  await click('step-1');
  for(const k of ['cream1','cream3','cream0','ingredient0','ingredient1','ingredient2','ingredient6','ingredient3'])await click(k);

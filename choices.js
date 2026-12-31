@@ -11,6 +11,27 @@ export function flavorPatch(d,scope,id,replace){
   });
   return flavors.every(f=>fitsMix(f.mix))?{flavors}:null;
 }
+
+export function pipingPatch(d,tiers,position,style,color){
+  const pipes=d.pipes.map(row=>row.slice());
+  const pipeColors=d.pipeColors.map(row=>row.slice());
+  const pipePalette=d.pipePalette.map(row=>row.slice());
+  for(const i of tiers){
+    const previous=pipes[i][position];
+    const saved={...pipePalette[i][position]};
+    if(previous) saved[previous]=pipeColors[i][position]??d.borderColors[i];
+    if(color!==undefined){
+      if(!previous)continue;
+      saved[previous]=color;
+      pipeColors[i][position]=color;
+    }else{
+      pipes[i][position]=style;
+      pipeColors[i][position]=style?saved[style]??null:null;
+    }
+    pipePalette[i][position]=saved;
+  }
+  return {pipes,pipeColors,pipePalette};
+}
 export const densities=['','کم','متوسط','زیاد'];
 const servings=[[2,4,6],[4,8,12],[3,5,8],[2,4,6],[2,4,7],[4,8,14],[2,4,7],[1,3,5],[2,4,6],null,[2,4,6]];
 export function portions(d,id,target){

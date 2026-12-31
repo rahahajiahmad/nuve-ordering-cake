@@ -1,12 +1,12 @@
-import {edible,levels,presets,decorationPatch,decorationLimit,relocateDecorations} from './service.js';
+import {edible,levels,presets,decorationPatch,flavorSurcharge,pipingSurcharge,decorationFees} from './service.js';
+import {fillSurface} from './arrange.js';
 import {soundToggle,finishScene,numberPicker,fx} from './celebrate.js';
 import {toolIcon} from './icons.js';
-import {layout} from './arrange.js';
 import {bill} from './product.js';
 import {colorName,colorValue} from './product.js';
 import {openMixer} from './palette.js';
 import './mixer.css';
-import {flavorPatch} from './choices.js';
+import {flavorPatch,pipingPatch} from './choices.js';
 import {createFilling,ingredient} from './filling.js';
 import {creams,fillings,taste} from './product.js';
 import {
@@ -15,8 +15,6 @@ import {
   encode,
   shapes,
   bases,
-  recipes,
-  descriptions,
   colors,
   hex,
   hasCoating,
@@ -26,6 +24,7 @@ import {
   maxima,
   boxes,
   rules,
+  noDecorationSpace,
 } from './product.js';
 import { createStage } from './stage.js';
 import { createOrder, lines, patterns, dims, money, fa } from './order-panel.js';
@@ -78,13 +77,14 @@ function button(parent, label, key, fn, { cls = '', selected, disabled = false }
     el.setAttribute('aria-haspopup','dialog');
     toolIcon(el,'down');
   }
-  if (selected && cls === 'studio-tile') toolIcon(el,'check');
   return el;
 }
 export function openStudio(renderer, scene, query) {
   const design = initial(query);
   let page = /^[0-4]$/.test(query.get('step')) ? +query.get('step') : 0;
   let shared=true,position=0,active = 0,
+    flavorTier = -1,
+    pipeTier = -1,
     group = 0,
     checkout = 'edit',
     busy = false,
@@ -102,15 +102,26 @@ export function openStudio(renderer, scene, query) {
   const logo = add(identity, 'strong', 'studio-logo', 'Nuvé');
 
   const tools = add(header, 'div', 'header-tools');
-  const compareButton = button(tools, 'مقایسه', 'compare', compare, { cls: 'link compare-link' });
-  const ideas = button(tools, 'طرح‌های آماده', 'inspire', showIdeas, { cls: 'inspire-button' });
+  const menuButton=button(tools,'','tools-menu',()=>{}, {cls:'tools-trigger'});
+  toolIcon(menuButton,'menu','منوی استودیو');
+  const menu=add(tools,'div','studio-menu');
+  menu.id='studio-menu';
+  menu.popover='auto';
+  menuButton.setAttribute('popovertarget',menu.id);
+  const ideas = button(menu, 'طرح‌های آماده', 'inspire', showIdeas);
   toolIcon(ideas,'grid');
-  soundToggle(button,tools);
-  const edits = add(tools, 'div', 'edit-history');
-  edits.setAttribute('role','group');
-  edits.setAttribute('aria-label','تغییرات طرح');
-  const reverse = button(edits, '', 'undo', () => restore(undo, redo), { cls: 'history' });
-  const repeat = button(edits, '', 'redo', () => restore(redo, undo), { cls: 'history' });
+  toolIcon(button(menu,'مقایسه دو طرح','compare',compare),'layout');
+  add(soundToggle(button,menu),'span','','صدای قنادی');
+  const overview=button(menu,'','overview',()=>{
+    stage.setOverall(!stage.overall);
+    cameraLabel();
+    menu.hidePopover();
+    menuButton.focus({preventScroll:true});
+  });
+  toolIcon(overview,'fit');
+  const overviewLabel=add(overview,'span');
+  const reverse = button(menu, 'واگرد', 'undo', () => restore(undo, redo), { cls: 'history' });
+  const repeat = button(menu, 'انجام دوباره', 'redo', () => restore(redo, undo), { cls: 'history' });
   toolIcon(reverse,'undo','واگرد');
   toolIcon(repeat,'redo','انجام دوباره');
   const preview = add(document.body, 'section', 'studio-preview');
@@ -119,6 +130,10 @@ export function openStudio(renderer, scene, query) {
   canvas.setAttribute('aria-label', 'پیش‌نمایش سه‌بعدی کیک');
   canvas.tabIndex = 0;
   const note = add(preview, 'div', 'studio-preview-note');
+  const layoutButton=button(preview,'','layouts',showLayouts,{cls:'layout-trigger layout-on-cake'});
+  layoutButton.setAttribute('aria-haspopup','dialog');
+  toolIcon(layoutButton,'down');
+  const layoutName=add(layoutButton,'span');
   const dismissHint=()=>{if(page!==2||shared)note.hidden=true};
   canvas.addEventListener('pointerdown',dismissHint);
   canvas.addEventListener('wheel',dismissHint,{passive:true});
@@ -200,8 +215,8 @@ export function openStudio(renderer, scene, query) {
   toolIcon(amount,'receipt');
   amount.setAttribute('aria-haspopup','dialog');
   const actions = add(footer, 'div', 'studio-actions');
-  const back = button(actions, 'بازگشت', 'back', goBack, { cls: 'studio-back' });
   const next = button(actions, '', 'next', forward, { cls: 'studio-next' });
+  const back = button(actions, 'بازگشت', 'back', goBack, { cls: 'studio-back' });
   const dialog = add(document.body, 'dialog', 'sheet');
   dialog.dir='rtl';
   dialog.setAttribute('aria-labelledby','sheet-heading');
@@ -236,16 +251,6 @@ export function openStudio(renderer, scene, query) {
     },
     { cls: 'camera-switch' },
   );
-  const overview = button(
-    camera,
-    '',
-    'overview',
-    () => {
-      stage.setOverall(!stage.overall);
-      cameraLabel();
-    },
-    { cls: 'camera-switch' },
-  );
   function cameraLabel(top = stage.overhead) {
     view.hidden = false;
     zoom.hidden = false;
@@ -253,7 +258,7 @@ export function openStudio(renderer, scene, query) {
     view.setAttribute('aria-pressed', String(top));
     toolIcon(view,top?'angle':'top',top?'نمای زاویه‌دار':'نمای بالا');
     toolIcon(zoom,stage.zoomed?'minus':'plus',stage.zoomed?'دورتر':'نزدیک‌تر');
-    toolIcon(overview,stage.overall?'detail':'fit',stage.overall?'جزئیات':'کل کیک');
+    overviewLabel.textContent=stage.overall?'نمای نزدیک کیک':'نمای کامل کیک';
   }
   canvas.addEventListener('pointerup', () => cameraLabel());
   canvas.addEventListener('wheel',()=>cameraLabel());
@@ -282,6 +287,10 @@ export function openStudio(renderer, scene, query) {
   }
   function openSheet(title) {
     if(!dialog.contains(document.activeElement))opener=document.activeElement?.dataset.control;
+    if(menu.matches(':popover-open')){
+      menu.hidePopover();
+      opener=menuButton.dataset.control;
+    }
     dialog.replaceChildren();
     const h = add(dialog, 'div', 'sheet-title');
     add(h, 'h2', '', title).id='sheet-heading';
@@ -354,9 +363,11 @@ export function openStudio(renderer, scene, query) {
   }
   function go(i, index = 0, state = 'edit', push = true) {
     if (busy || i < 0 || i > 4) return;
+    if(page===1)flavorTier=shared?-1:active;
     checkout = state;
     page = i;
-    active = Math.min(index, design.tiers - 1);shared=true;
+    shared=i!==1||flavorTier<0||design.tiers===1;
+    active = Math.min(shared?index:flavorTier, design.tiers - 1);
     message = '';
     refresh(false, true, push);
     options.querySelector('h1').focus({ preventScroll: true });
@@ -365,6 +376,10 @@ export function openStudio(renderer, scene, query) {
     if (checkout === 'done') go(4);
     else if (checkout === 'bill') go(4);
     else if (checkout === 'review') go(4);
+    else if(page===1&&!shared&&active>0){
+      active--;
+      refresh(false,true);
+    }
     else go(page - 1);
   }
   window.addEventListener('popstate', () => {
@@ -426,7 +441,8 @@ export function openStudio(renderer, scene, query) {
       color: colorValue(d.colors[tier]),
       finish: category === 'finish' ? i : d.finishes[tier],
       pipes: category === 'border' ? Array.from({length:4},(_,site)=>site===position?i:0) : [0],
-      pipeColors: d.pipeColors[tier].map(c=>colorValue(c??d.borderColors[tier])),
+      pipeColors: d.pipeColors[tier].map((c,site)=>colorValue(
+        (category==='border'&&i!==d.pipes[tier][site]?d.pipePalette[tier][site][i]:c)??d.borderColors[tier])),
       borderColor: colorValue(d.borderColors[tier]),
       base: d.flavors[tier].base,cream:d.flavors[tier].cream,
       recipe: d.recipe,
@@ -457,7 +473,8 @@ export function openStudio(renderer, scene, query) {
                 design.weight,
                 design.tiers,
               ].join('/'));
-    image.src = stage.thumbnail(category==='border'?key+'/'+position+'/'+design.pipeColors[tier][position]:key, () => sample(category, i,tier));
+    const pipeColor=i===design.pipes[tier][position]?design.pipeColors[tier][position]:design.pipePalette[tier][position][i];
+    image.src = stage.thumbnail(category==='border'?key+'/'+position+'/'+pipeColor:key, () => sample(category, i,tier));
     return image;
   }
   function tiles(parent, labels, current, category, select, gridClass = '', text = [], tier=active) {
@@ -480,11 +497,16 @@ export function openStudio(renderer, scene, query) {
     );
     return row;
   }
-  function quantity(parent, label, key, value, min, max, set) {
+  function quantity(parent, label, key, value, min, max, set, grams) {
     const wrap = add(parent, 'div', 'studio-quantity');
     const less = button(wrap, '', key + '-less', () => set(-1), { disabled: value <= min });
     toolIcon(less,'minus','کاهش ' + label);
-    add(wrap, 'output', '', fa(value)).setAttribute('aria-label', label);
+    const output=add(wrap,'output','',fa(grams?value*grams:value));
+    output.setAttribute('aria-label',label);
+    if(grams){
+      add(output,'span','quantity-unit',' گرم');
+      output.title=fa(value)+' عدد '+label;
+    }
     const more=button(wrap,'',key+'-more',()=>set(1),{disabled:value>=max});
     toolIcon(more,'plus','افزایش '+label);
   }
@@ -550,12 +572,14 @@ export function openStudio(renderer, scene, query) {
     const d=design;
     tiles(section(),shapes,d.shape,'shape',shape=>mutate({shape}),'studio-shapes');
     const size=section(),tier=add(size,'div','studio-field-line');
-    add(tier,'b','','تعداد طبقات');
+    const tierLabel=add(tier,'div','studio-field-copy');
+    add(tierLabel,'b','','تعداد طبقات');
+    add(tierLabel,'small','',surchargeLabel((d.tiers-1)*rules.tier));
     choices(tier,['۱','۲','۳'],d.tiers-1,'tier',i=>mutate({tiers:i+1}));
     const wt=add(size,'div','studio-field-line');
     add(wt,'b','','وزن کیک · کیلوگرم');
     quantity(wt,'وزن کیک','weight',d.weight,d.info.min,d.info.max,dir=>mutate({weight:d.weight+.5*dir}));
-    button(size,'راهنمای انتخاب اندازه','guests',guestGuide,{cls:'link'});
+    button(size,'راهنمای انتخاب اندازه','guests',guestGuide,{cls:'link size-guide'});
   }
   function tierChoice(){
     if(design.tiers<2)return;
@@ -585,17 +609,16 @@ export function openStudio(renderer, scene, query) {
         add(b,'span','',diff?(diff>0?'افزایش ':'کاهش ')+money(Math.abs(diff)):'بدون تغییر قیمت');
       });
     },{cls:'layout-trigger'});
-    tiles(section('اسفنج','پسته‌ای · کیلویی ۸۰ هزار بیشتر'),bases.map(name=>name.replace('اسفنج ','')),commonTaste('base'),'base',base=>changeTaste({base}),'studio-shapes');
-    const creamGroup = section('کرم بین لایه‌ها','وانیلی با قیمت پایه، بقیه کیلویی ۶۰ هزار تومان بیشتر','cream');
+    const priceFor=category=>surchargeLabel(flavorSurcharge(design,rules,category,shared?null:active));
+    tiles(section('اسفنج',priceFor(0)),bases.map(name=>name.replace('اسفنج ','')),commonTaste('base'),'base',base=>changeTaste({base}),'studio-shapes');
+    const creamGroup = section('کرم بین لایه‌ها',priceFor(1),'cream');
     tiles(creamGroup, creams, commonTaste('cream'), 'cream', cream => {
       if (commonTaste('cream') === cream) return stage.replay();
       const firstChoice = scoped.some(tier => tier.cream < 0);
       if (changeTaste({cream}) && firstChoice) revealSection('filling');
     }, 'ingredients');
-    if(f.cream===1)add(options,'small','fees','شکلات ذوب‌شده و خامه با بافت نرم و غلیظ');
-    if(f.cream>=0){
-      const ingredients=section('مواد میانی',fa(f.mix.length)+' از ۴ · تا ۳ از هر گروه','filling');
-      add(ingredients,'small','fees','از ماده سوم · کیلویی ۷۰ هزار تومان بیشتر');
+    if(scoped.every(tier=>tier.cream>=0)){
+      const ingredients=section('مواد میانی',priceFor(2),'filling');
       const common=shared?f.mix.filter(id=>design.flavors.slice(0,design.tiers).every(t=>t.mix.includes(id))):f.mix;
       tiles(ingredients,fillings,common,'ingredient',id=>{
         const scope=shared?null:active, patch=flavorPatch(design,scope,id);
@@ -614,7 +637,13 @@ export function openStudio(renderer, scene, query) {
           thumbnail(b,'ingredient',n);add(b,'b','',fillings[n]);
         }
       },'ingredients filling-grid');
+      add(ingredients,'small','mix-count',scoped.every(tier=>tier.mix.length===f.mix.length)
+        ? fa(f.mix.length)+' از ۴ ماده'
+        : 'حداکثر ۴ ماده در هر طبقه');
     }
+  }
+  function surchargeLabel(amount){
+    return amount?'پایه + '+money(amount):'پایه';
   }
   function frosting(){
     const d=design;
@@ -662,56 +691,46 @@ export function openStudio(renderer, scene, query) {
       const pipeColors=d.pipeColors.map((row,i)=>finishTiers.includes(i)?row.map(c=>c??d.borderColors[i]):row);
       mutate({pipeColors,borderColors:d.borderColors.map((c,i)=>finishTiers.includes(i)?v:c)});
     });
+    pipeTier=Math.min(pipeTier,d.tiers-1);
     const spots=['لبه بالا','لبه پایین','دیواره','اتصال'];
-    if(d.tiers===1)spots.pop();
+    if(d.tiers===1||pipeTier===0)spots.pop();
     if(position>=spots.length)position=0;
-    choices(section('ماسوره', '', 'piping'),spots,position,'position',i=>{position=i;refresh(true)});
-    add(options,'small','fees','ریسه خامه‌ای یا سه محل ماسوره روی یک طبقه · ۱۲۰ هزار تومان بیشتر');
-    const first=position===3?1:0;
-    const scope=d.pipeScopes[position]<first?-1:d.pipeScopes[position];
-    const eligible=d.info.dimensions.map((_,i)=>i).filter(i=>i>=first&&(scope<0||i===scope));
+    const piping=section('ماسوره',surchargeLabel(pipingSurcharge(d)), 'piping');
+    if(d.tiers>1)placementSelect(piping,'pipe-scope','طبقات ماسوره',pipeTier,tier=>{
+      pipeTier=tier;
+      refresh(true);
+    });
+    choices(piping,spots,position,'position',i=>{position=i;refresh(true)});
+    const eligible=d.info.dimensions.map((_,i)=>i)
+      .filter(i=>(position!==3||i>0)&&(pipeTier<0||i===pipeTier));
     const styles=eligible.map(i=>d.pipes[i][position]);
     const style=styles.every(id=>id===styles[0])?styles[0]:-1;
     const source=eligible.find(i=>d.pipes[i][position])??eligible[0];
-    function setPiping(id,target,move=false){
-      const applies=i=>i>=first&&(target<0||target===i);
-      const pipes=d.pipes.map((row,i)=>row.map((old,j)=>j!==position?old:applies(i)?id:0));
-      const color=d.pipeColors[source][position]??d.borderColors[source];
-      const pipeColors=d.pipeColors.map((row,i)=>row.map((old,j)=>move&&j===position&&applies(i)?color:old));
-      mutate({pipes,pipeColors,pipeScopes:d.pipeScopes.map((old,j)=>j===position?target:old)});
-    }
-    if(d.tiers>1)placementSelect(section(),'pipe-scope','محل '+spots[position],scope,target=>setPiping(d.pipes[source][position],target,true),first);
-    const labels=[...borders];
-    labels[0]='بدون ماسوره';
-    tiles(section(),labels,style,'border',id=>setPiping(id,scope),'studio-shapes',[],source);
+    tiles(piping,borders,style,'border',id=>{
+      if(styles.every(current=>current===id))return;
+      mutate(pipingPatch(d,eligible,position,id));
+    },'studio-shapes',[],source);
     const piped=eligible.filter(i=>d.pipes[i][position]);
-    if(piped.length)palette('رنگ ماسوره '+spots[position],'edge',piped.map(i=>d.pipeColors[i][position]??d.borderColors[i]),'pipe-'+position,scope<0?null:scope,v=>{
-      mutate({pipeColors:d.pipeColors.map((row,i)=>row.map((c,j)=>j===position&&piped.includes(i)?v:c))});
+    if(piped.length)palette('رنگ ماسوره '+spots[position],'edge',piped.map(i=>d.pipeColors[i][position]??d.borderColors[i]),'pipe-'+position,pipeTier<0?null:pipeTier,v=>{
+      mutate(pipingPatch(d,piped,position,undefined,v));
     });
   }
 
-  function placementSelect(parent,key,label,value,apply,start=0){
+  function placementSelect(parent,key,label,value,apply){
     const field=add(parent,'label','tier-field');
     const select=add(field,'select','tier-switch');
     select.dataset.control=key;
     select.setAttribute('aria-label',label);
     select.add(new Option(label+' · همه طبقات','-1'));
     design.info.dimensions.forEach((_,i)=>{
-      if(i>=start)select.add(new Option(label+' · فقط '+level(i,design.tiers),String(i)));
+      select.add(new Option(label+' · '+level(i,design.tiers),String(i)));
     });
     select.value=String(value);
     toolIcon(field,'down');
     select.onchange=()=>apply(Number(select.value));
   }
-  function decorations(){
+  function showLayouts(){
     const d=design;
-    shared=d.decorScope<0;active=Math.max(0,d.decorScope);
-    if(d.tiers>1)placementSelect(section(),'scope','محل تزئین خوراکی',d.decorScope,scope=>{
-      const patch=relocateDecorations(d,scope);
-      const removed=d.items.length-patch.items.length;
-      if(mutate(patch)&&removed)announce(fa(removed)+' قطعه جا نشد. برای بازگرداندن چیدمان، واگرد را بزن.');
-    });
-    button(options.querySelector('h1'),'چیدمان · '+patterns[d.pattern],'layouts',()=>{
       const body=openSheet('چیدمان تزئینات');
       const ids=d.tiers>1?[1,3,2,0,4]:[1,3,2,0];
       const grid=add(body,'div','studio-tiles studio-finishes');
@@ -721,14 +740,22 @@ export function openStudio(renderer, scene, query) {
       }
       button(body,'چیدمان تازه','shuffle',()=>{dialog.close();mutate({shuffle:(d.shuffle+1)%65536})},{cls:'link',disabled:!d.items.some(p=>!p.pinned)});
       stage.update(3,cameraTier(),false);
-    },{cls:'layout-trigger'});
+  }
+  function decorations(){
+    const d=design;
+    shared=d.decorScope<0;active=Math.max(0,d.decorScope);
+    layoutName.textContent='چیدمان · '+patterns[d.pattern];
+    if(d.tiers>1&&group!==3)placementSelect(section(),'scope','تزئین خوراکی',d.decorScope,decorScope=>mutate({decorScope},false));
     const block=section();
     choices(block,groups.map(g=>g[0]),group,'decoration-group',i=>{group=i;refresh(false)}).classList.add('category-tabs');
+    const fees=decorationFees(d);
+    const heading=add(block,'div','studio-group-head decoration-price');
+    add(heading,'h2','',group===3?'لوازم جشن':'تزئین خوراکی کل کیک');
+    add(heading,'small','',surchargeLabel(group===3?fees.party+fees.numeral:fees.edible));
     if(group!==3){
       const controls=add(block,'div','density');
       choices(controls,levels,d.density,'density',density=>mutate({density,rebalance:true,autoDensity:true,fixedCounts:[],boost:-1}));
-      add(controls,'small','','تزئین خوراکی کل کیک · پایه / ۹۰ / ۱۸۰ هزار تومان');
-    }else add(block,'small','fees','لوازم جشن ۴۵ هزار تومان · شمع عددی جداگانه ۶۵ هزار تومان');
+    }
     const list=add(block,'div','studio-decoration-list');
     for(const id of groups[group][1]){
       const row=add(list,'article','studio-decoration');
@@ -736,40 +763,50 @@ export function openStudio(renderer, scene, query) {
       const matches=p=>p.id===id&&(target==null||p.tier===target);
       const count=id===11?+d.drizzle:d.items.filter(matches).length;
       row.classList.toggle('is-chosen',!!count);
-      if(count)toolIcon(row,'check');
       function toggle(){
         if(id===16)return numberPicker({design:d,stage,openSheet,dialog,add,button,apply:digit=>mutate({digit,...(count?{}:{add:16})})});
         if(id===11)return mutate({drizzle:!count});
         if(!edible(id))return mutate({add:id});
-        if(!count)mutate(decorationPatch(d,id,target));
+        if(!count)mutate(decorationPatch(d,id,target,1));
       }
       const picture=button(row,'','add-item-'+id,toggle,{cls:'pick-item',selected:!!count});
       picture.setAttribute('aria-label',id===16?'انتخاب عدد شمع':(count&&edible(id)?'انتخاب‌شده، ':count&&id===11?'حذف ':'افزودن ')+names[id]);
       thumbnail(picture,'topper',id);
       add(picture,'b','',names[id]+(id===16&&count?' '+fa(d.digit):''));
-      if(id===8)add(picture,'small','sweet-note','سفیده تخم‌مرغ و شکر');
-      if(edible(id)){
+      if(id===8)picture.title='سفیده تخم‌مرغ و شکر';
+      if(!count&&id!==11&&id!==16){
+        add(picture,'small','decoration-unit',edible(id)?fa(rules.grams[id])+' گرم':'۱ عدد');
+      }
+      if(id===11){
+        button(row,count?'حذف سس':fa(rules.grams[id])+' گرم','toggle11',toggle,{cls:'studio-drizzle',selected:!!count})
+          .setAttribute('aria-label',count?'حذف سس شکلات':'افزودن سس شکلات');
+      }else if(edible(id)){
         if(count){
-          const limit=decorationLimit(d,id,maxima[id]);
-          const more=decorationPatch(d,id,target,1);
-          const remaining=count<limit&&layout(d,more.items)?1:0;
-          quantity(row,names[id],'topper-count-'+id,count,0,count+remaining,
-            dir=>mutate(decorationPatch(d,id,target,dir)));
-          if(!remaining)add(row,'small','fees','برای این تزئین فضای بیشتری نیست.');
+          quantity(row,names[id],'topper-count-'+id,count,0,Infinity,
+            dir=>mutate(decorationPatch(d,id,target,dir)),rules.grams[id]);
         }
       }else if(id===16){
         button(row,count?'حذف':'انتخاب عدد','toggle16',()=>count?mutate({remove:16}):toggle(),{cls:'studio-drizzle'});
       }else{
         const candles=d.items.filter(p=>p.id===12||p.id===13).length;
         const max=id===12||id===13?count+12-candles:maxima[id];
-        quantity(row,names[id],'topper-count-'+id,count,0,max,
-          dir=>id===11?mutate({drizzle:dir>0}):mutate({[dir>0?'add':'remove']:id}));
-        if(count>=max&&id!==11)add(row,'small','fees',id===12||id===13?'۱۲ شمع جا می‌گیرد. یک شمع بردار.':'سقف '+fa(max)+' عدد است.');
+        if(count)quantity(row,names[id],'topper-count-'+id,count,0,max,
+          dir=>mutate({[dir>0?'add':'remove']:id}));
       }
+    }
+    const target=shared?undefined:active;
+    const kinds=new Set(d.items.filter(p=>edible(p.id)&&(shared||p.tier===active)).map(p=>p.id));
+    if(group!==3&&kinds.size===1){
+      const [id]=kinds;
+      button(block,'پر کردن '+(shared?'سطح کیک':'این طبقه')+' با '+names[id],'fill-surface',()=>{
+        const items=fillSurface(d,id,target);
+        if(items.length===d.items.length)return announce(noDecorationSpace);
+        mutate({items,autoDensity:true,fixedCounts:[...new Set([...d.fixedCounts,id])]},false);
+      },{cls:'link fill-surface'});
     }
   }
   function summary(){
-    tiles(section(),boxes,design.box,'box',box=>mutate({box}),'studio-boxes',['مقوای پنجره‌دار · پایه','طلق و ساتن · '+money(rules.pack[1])]);
+    tiles(section('جعبه',surchargeLabel(rules.pack[design.box])),boxes,design.box,'box',box=>mutate({box}),'studio-boxes',['مقوای پنجره‌دار','طلق و ساتن']);
     const lid=button(options,'باز کردن در جعبه','lid',()=>{
       const open=stage.toggleLid();lid.setAttribute('aria-pressed',String(open));lid.textContent=open?'بستن در جعبه':'باز کردن در جعبه';
     },{selected:false,cls:'studio-lid'});
@@ -777,6 +814,16 @@ export function openStudio(renderer, scene, query) {
   function forward(){
     if(busy)return;
     if(page===1){
+      if(!shared&&active<design.tiers-1){
+        if(design.flavors[active].cream<0){
+          revealSection('cream');
+          return announce('کرم بین لایه‌های این طبقه را انتخاب کن.');
+        }
+        active++;
+        refresh(false,true);
+        options.querySelector('[data-control="scope"]')?.focus({preventScroll:true});
+        return;
+      }
       const missing=design.flavors.slice(0,design.tiers).findIndex(f=>f.cream<0);
       if(missing>=0){active=missing;shared=false;refresh(false);return announce('کرم بین لایه‌ها را انتخاب کن.');}
       busy=true;panel.inert=tools.inert=true;
@@ -812,7 +859,8 @@ export function openStudio(renderer, scene, query) {
     tools.hidden = done;
     reverse.disabled = !undo.length;
     repeat.disabled = !redo.length;
-    note.hidden = done;
+    note.hidden = done || page===3;
+    layoutButton.hidden = done || page!==3;
     camera.hidden = done;
     canvas.tabIndex=done?-1:0;
     canvas.setAttribute('aria-label', (page===4&&!receipt?'پیش‌نمایش جعبه':'پیش‌نمایش کیک') +
@@ -822,7 +870,7 @@ export function openStudio(renderer, scene, query) {
         ? 'برای تغییر زاویه بکشید'
         : page === 4 && !receipt
           ? 'جعبه را بچرخانید'
-          : page===3?'تزئین را بکشید تا جابه‌جا شود':page === 2 && design.tiers > 1 && !shared
+          : page === 2 && design.tiers > 1 && !shared
             ? level(active, design.tiers)
             : 'برای نمای بالا، تصویر را به پایین بکش';
     const h = add(
@@ -855,7 +903,8 @@ export function openStudio(renderer, scene, query) {
     priceLabel.textContent = money(design.info.price);
     amount.title='جزئیات قیمت';
     amount.setAttribute('aria-label','جزئیات قیمت، '+priceLabel.textContent);
-    next.textContent = done ? '' : receipt ? 'پرداخت' : steps[page][2];
+    next.textContent = done ? '' : receipt ? 'پرداخت' :
+      page===1&&!shared&&active<design.tiers-1 ? 'طعم طبقه '+fa(active+2) : steps[page][2];
     next.disabled = false;
     announce(message);
     message = '';
