@@ -53,11 +53,23 @@ export function relocateDecorations(d,scope){
  }
  return {items,decorScope:scope,fixedCounts:[...groups.keys()].filter(id=>items.some(p=>p.id===id)),spaceTier:scope};
 }
+export function restrictSharedDecorations(d,tier){
+ const isShared=p=>edible(p.id)&&p.target==null&&!p.pinned;
+ const isRemoved=p=>isShared(p)&&p.tier!==tier;
+ const removed=d.items.filter(isRemoved);
+ let items=d.items.filter(p=>!isRemoved(p)).map(p=>isShared(p)?{...p,target:tier}:p);
+ for(const id of new Set(removed.map(p=>p.id))){
+   if(!items.some(p=>p.id===id&&p.tier===tier)){
+     items=layout(d,[...items,{id,target:tier}])??items;
+   }
+ }
+ return {items,decorScope:tier};
+}
 export const presets=[
  ['کلاسیک',0,[1,6,5]],['باغ توت',0,[0,2,3]],['پسته و وانیل',0,[7,9]],['کارامل و بیسکویت',4,[8,6,5]]
 ];
 const flavorFees = [
-   ['اسفنج پسته‌ای',80000,f=>f.base===3],
+   ['اسفنج ویژه',80000,f=>f.base!==0],
    ['کرم ویژه',60000,f=>f.cream>0],
    ['ترکیب ویژه مواد میانی',70000,f=>f.mix.length>2]
 ];

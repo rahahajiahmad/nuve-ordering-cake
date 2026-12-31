@@ -4,10 +4,35 @@ import {change,initial,encode,noDecorationSpace} from './product.js';
 import {pipingPatch} from './choices.js';
 import {decorationPatch,decorationLimit,relocateDecorations} from './service.js';
 import {footprints,fillSurface} from './arrange.js';
+import {restrictSharedDecorations,flavorSurcharge} from './service.js';
+import {restrictSharedPiping} from './choices.js';
+import {rules} from './product.js';
 import {diameters} from './party.js';
 import {distribute} from './filling.js';
 
 const reload=d=>initial(new URLSearchParams({design:encode(d)}));
+test('narrowing shared placements preserves explicitly placed decorations',()=>{
+  const d=initial();
+  change(d,{tiers:3,weight:5,items:[{id:1},{id:1},{id:1},{id:2,target:1},{id:12}]});
+  const patch=restrictSharedDecorations(d,0);
+  assert.ok(patch.items.some(p=>p.id===1&&p.tier===0));
+  assert.ok(patch.items.filter(p=>p.id===1).every(p=>p.tier===0));
+  assert.deepEqual(patch.items.filter(p=>p.id!==1),d.items.filter(p=>p.id!==1));
+});
+test('shared piping narrows to the selected tier and only at the current position',()=>{
+  const d=initial();
+  change(d,{tiers:3,pipes:[[2,1,0,0],[2,0,0,0],[2,0,0,0]]});
+  const patch=restrictSharedPiping(d,1,0);
+  assert.deepEqual(patch.pipes.map(row=>row[0]),[0,2,0]);
+  assert.equal(patch.pipes[0][1],1);
+});
+test('only vanilla sponge is included in the base price',()=>{
+  const d=initial();
+  for(const base of [0,1,2,3]){
+    change(d,{flavors:d.flavors.map(f=>({...f,base}))});
+    assert.equal(flavorSurcharge(d,rules,0),base===0?0:Math.round(d.weight*80000));
+  }
+});
 test('fill uses the exposed surface and switching scope preserves each tier',()=>{
   for(const shape of [0,1,2,3]){
     const d=initial();

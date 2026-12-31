@@ -11,9 +11,12 @@ try{
   const el=k=>p.locator('[data-control="'+k+'"]'), state=()=>initial(new URL(p.url()).searchParams);
   const errors=[];p.on('pageerror',err=>errors.push(err.message));
   await p.goto(url);
+  const preview=await p.locator('.studio-preview').boundingBox();
+  assert.ok(preview.height>=p.viewportSize().height*.30);
+  await p.screenshot({path:'review/mobile-fix-size-'+width+'.png'});
+  await el('weight-more').scrollIntoViewIfNeeded();
   const weight=await el('weight-more').boundingBox();
   const footer=await el('next').boundingBox();
-  await p.screenshot({path:'review/mobile-fix-size-'+width+'.png'});
   assert.ok(weight && weight.y+weight.height<footer.y);
   const visible=await el('weight-more').evaluate(e=>{const r=e.getBoundingClientRect();return e.contains(document.elementFromPoint(r.x+r.width/2,r.bottom-2))});
   assert.ok(visible,'Weight control clipped: '+JSON.stringify({weight,footer}));

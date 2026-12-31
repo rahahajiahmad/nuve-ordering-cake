@@ -1,4 +1,4 @@
-import {edible,levels,presets,decorationPatch,flavorSurcharge,pipingSurcharge,decorationFees} from './service.js';
+import {edible,levels,presets,decorationPatch,flavorSurcharge,pipingSurcharge,decorationFees,restrictSharedDecorations} from './service.js';
 import {fillSurface} from './arrange.js';
 import {soundToggle,finishScene,numberPicker,fx} from './celebrate.js';
 import {toolIcon} from './icons.js';
@@ -6,7 +6,7 @@ import {bill} from './product.js';
 import {colorName,colorValue} from './product.js';
 import {openMixer} from './palette.js';
 import './mixer.css';
-import {flavorPatch,pipingPatch} from './choices.js';
+import {flavorPatch,pipingPatch,restrictSharedPiping} from './choices.js';
 import {createFilling,ingredient} from './filling.js';
 import {creams,fillings,taste} from './product.js';
 import {
@@ -697,8 +697,10 @@ export function openStudio(renderer, scene, query) {
     if(position>=spots.length)position=0;
     const piping=section('ماسوره',surchargeLabel(pipingSurcharge(d)), 'piping');
     if(d.tiers>1)placementSelect(piping,'pipe-scope','طبقات ماسوره',pipeTier,tier=>{
+      const patch=pipeTier<0&&tier>=0?restrictSharedPiping(d,tier,position):null;
       pipeTier=tier;
-      refresh(true);
+      if(patch)mutate(patch,false);
+      else refresh(true);
     });
     choices(piping,spots,position,'position',i=>{position=i;refresh(true)});
     const eligible=d.info.dimensions.map((_,i)=>i)
@@ -745,7 +747,10 @@ export function openStudio(renderer, scene, query) {
     const d=design;
     shared=d.decorScope<0;active=Math.max(0,d.decorScope);
     layoutName.textContent='چیدمان · '+patterns[d.pattern];
-    if(d.tiers>1&&group!==3)placementSelect(section(),'scope','تزئین خوراکی',d.decorScope,decorScope=>mutate({decorScope},false));
+    if(d.tiers>1&&group!==3)placementSelect(section(),'scope','تزئین خوراکی',d.decorScope,decorScope=>{
+      const patch=d.decorScope<0&&decorScope>=0?restrictSharedDecorations(d,decorScope):{decorScope};
+      mutate(patch,false);
+    });
     const block=section();
     choices(block,groups.map(g=>g[0]),group,'decoration-group',i=>{group=i;refresh(false)}).classList.add('category-tabs');
     const fees=decorationFees(d);

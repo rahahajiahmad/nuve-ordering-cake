@@ -32,6 +32,15 @@ export function pipingPatch(d,tiers,position,style,color){
   }
   return {pipes,pipeColors,pipePalette};
 }
+
+export function restrictSharedPiping(d,tier,position){
+  const eligible=d.pipes.slice(0,d.tiers).map((_,i)=>i).filter(i=>position!==3||i>0);
+  const style=d.pipes[tier][position];
+  const color=d.pipeColors[tier][position]??d.borderColors[tier];
+  if(!style||!eligible.includes(tier)||!eligible.every(i=>
+    d.pipes[i][position]===style&&(d.pipeColors[i][position]??d.borderColors[i])===color))return null;
+  return pipingPatch(d,eligible.filter(i=>i!==tier),position,0);
+}
 export const densities=['','کم','متوسط','زیاد'];
 const servings=[[2,4,6],[4,8,12],[3,5,8],[2,4,6],[2,4,7],[4,8,14],[2,4,7],[1,3,5],[2,4,6],null,[2,4,6]];
 export function portions(d,id,target){
